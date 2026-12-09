@@ -11,6 +11,7 @@ from app.chat.tree_utils import get_current_branch_path
 from app.core.config import settings
 from app.core.db import async_session_factory
 from app.models import Conversation, Message
+from app.packs import get_guardrails_blocked_message
 
 router = APIRouter(prefix="/chat", tags=["public-chat"])
 
@@ -109,7 +110,7 @@ async def send_public_message(request: ChatRequest, session: SessionDep) -> Chat
     assert assistant_message_out.conversation_id is not None
 
     assistant_message = (
-        assistant_message_out.guardrails_blocked_message or settings.GUARDRAILS_BLOCKED_MESSAGE
+        assistant_message_out.guardrails_blocked_message or get_guardrails_blocked_message()
         if assistant_message_out.guardrails_blocked
         else assistant_message_out.content
     )

@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
+import json
+from typing import Any, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from app.evals.runtime import EvalSuite
+from app.packs import Pack, get_pack
 
 _FORBIDDEN_CASE_ID_CHARS = (",", "/", "\\")
 
@@ -94,3 +96,40 @@ def validate_eval_case_payload(
     if expected_case_id is not None and normalized["test_case_id"] != expected_case_id:
         raise EvalCasePayloadError("Payload test_case_id must match the selected case id")
     return normalized
+
+
+def load_pack_case_payloads(
+    suite: EvalSuite, pack: Pack | None = None
+) -> list[dict[str, Any]] | None:
+    """Return the eval cases a pack (the active one by default) ships for a suite.
+
+    None means the pack has no cases for the suite and the built-in ones apply.
+    """
+    pack = pack or get_pack()
+    evals = pack.manifest.evals
+    if suite is EvalSuite.CHATBOT:
+        relative_path = evals.chatbot_cases
+    elif suite is EvalSuite.GUARDRAILS:
+        relative_path = evals.guardrails_cases
+    else:
+        relative_path = None
+    if relative_path is None:
+        return None
+
+    path = pack.resolve_file(relative_path)
+    try:
+        raw_cases: object = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise EvalCasePayloadError(f"Cannot read eval cases from {path}: {error}") from error
+    if not isinstance(raw_cases, list):
+        raise EvalCasePayloadError(f"{path} must contain a JSON array of eval cases")
+
+    payloads = [
+        validate_eval_case_payload(suite, cast("dict[str, Any]", raw_case))
+        for raw_case in cast("list[object]", raw_cases)
+    ]
+    case_ids = [str(payload["test_case_id"]) for payload in payloads]
+    duplicate_ids = sorted({case_id for case_id in case_ids if case_ids.count(case_id) > 1})
+    if duplicate_ids:
+        raise EvalCasePayloadError(f"{path} repeats case ids: {', '.join(duplicate_ids)}")
+    return payloads

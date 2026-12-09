@@ -36,8 +36,9 @@ from app.chat.url_guardrails import (
 from app.core.db import get_session
 from app.models import Document, DocumentContentChunk, DocumentType
 from app.otel_genai import set_embedding_response_attributes
+from app.packs.deployment import ensure_deployment_pack
 from app.rag.constants import EMBEDDING_MODEL, EMBEDDING_VECTOR_DIMENSIONS
-from app.rag.demo_corpus.generate import write_demo_rag_data
+from app.rag.corpus import write_pack_rag_data
 from app.rag.source_keys import document_source_key
 from app.rag.text_splitter import RecursiveCharacterTextSplitter
 from app.tokens import count_tokens
@@ -977,7 +978,7 @@ async def build_search_db(
         span.set_attribute("app.rag.force_rebuild", force_rebuild)
         span.set_attribute("app.rag.dry_run", dry_run)
         span.set_attribute("app.rag.rebuild_mode", rebuild_mode)
-        demo_stats = write_demo_rag_data()
+        demo_stats = write_pack_rag_data()
         span.set_attribute("app.rag.demo_corpus_document_count", demo_stats.total_documents)
         text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=CHUNK_SIZE, chunk_overlap=CHUNK_OVERLAP, length_function=len
@@ -1081,6 +1082,7 @@ def parse_args() -> argparse.Namespace:
 
 async def _main() -> None:
     args = parse_args()
+    await ensure_deployment_pack()
     async with get_session() as session:
         await build_search_db(
             get_azure_openai_client(),

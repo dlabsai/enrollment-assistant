@@ -1,0 +1,251 @@
+# Approved-document register of the fictional medtech demo corpus.
+# One [[documents]] entry per Markdown file. `file` is relative to this directory.
+# Public documents use type "website_page" and positive ids; internal documents use
+# type "training_material", negative ids and a `source_path` instead of a `url`.
+# Ids are stable: never renumber an existing entry, only append new ones.
+
+# ---------------------------------------------------------------------------
+# Public documents: instructions for use, Rev. 04
+# ---------------------------------------------------------------------------
+
+[[documents]]
+id = 1001
+type = "website_page"
+file = "public/ifu-01-intended-purpose.md"
+title = "DM-Vac 300 Instructions for Use, Section 1: Intended Purpose and Indications"
+url = "https://demo-medtech.example.com/ifu/dm-vac-300/intended-purpose"
+kind = "ifu"
+product = "DM-Vac 300"
+revision = "Rev. 04"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+[[documents]]
+id = 1002
+type = "website_page"
+file = "public/ifu-02-contraindications-warnings.md"
+title = "DM-Vac 300 Instructions for Use, Section 2: Contraindications and Warnings"
+url = "https://demo-medtech.example.com/ifu/dm-vac-300/contraindications-and-warnings"
+kind = "ifu"
+product = "DM-Vac 300"
+revision = "Rev. 04"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+[[documents]]
+id = 1003
+type = "website_page"
+file = "public/ifu-03-components-compatibility.md"
+title = "DM-Vac 300 Instructions for Use, Section 3: Components and Compatibility"
+url = "https://demo-medtech.example.com/ifu/dm-vac-300/components-and-compatibility"
+kind = "ifu"
+product = "DM-Vac 300"
+revision = "Rev. 04"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+[[documents]]
+id = 1004
+type = "website_page"
+file = "public/ifu-04-setup-application.md"
+title = "DM-Vac 300 Instructions for Use, Section 4: Setup and Dressing Application"
+url = "https://demo-medtech.example.com/ifu/dm-vac-300/setup-and-dressing-application"
+kind = "ifu"
+product = "DM-Vac 300"
+revision = "Rev. 04"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+[[documents]]
+id = 1005
+type = "website_page"
+file = "public/ifu-05-therapy-settings.md"
+title = "DM-Vac 300 Instructions for Use, Section 5: Therapy Settings"
+url = "https://demo-medtech.example.com/ifu/dm-vac-300/therapy-settings"
+kind = "ifu"
+product = "DM-Vac 300"
+revision = "Rev. 04"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+[[documents]]
+id = 1006
+type = "website_page"
+file = "public/ifu-06-dressing-canister-changes.md"
+title = "DM-Vac 300 Instructions for Use, Section 6: Dressing and Canister Changes"
+url = "https://demo-medtech.example.com/ifu/dm-vac-300/dressing-and-canister-changes"
+kind = "ifu"
+product = "DM-Vac 300"
+revision = "Rev. 04"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+[[documents]]
+id = 1007
+type = "website_page"
+file = "public/ifu-07-alarms-troubleshooting.md"
+title = "DM-Vac 300 Instructions for Use, Section 7: Alarms and Troubleshooting"
+url = "https://demo-medtech.example.com/ifu/dm-vac-300/alarms-and-troubleshooting"
+kind = "ifu"
+product = "DM-Vac 300"
+revision = "Rev. 04"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+[[documents]]
+id = 1008
+type = "website_page"
+file = "public/ifu-08-cleaning-maintenance-storage.md"
+title = "DM-Vac 300 Instructions for Use, Section 8: Cleaning, Maintenance and Storage"
+url = "https://demo-medtech.example.com/ifu/dm-vac-300/cleaning-maintenance-and-storage"
+kind = "ifu"
+product = "DM-Vac 300"
+revision = "Rev. 04"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+[[documents]]
+id = 1009
+type = "website_page"
+file = "public/ifu-09-technical-data.md"
+title = "DM-Vac 300 Instructions for Use, Section 9: Technical Data"
+url = "https://demo-medtech.example.com/ifu/dm-vac-300/technical-data"
+kind = "ifu"
+product = "DM-Vac 300"
+revision = "Rev. 04"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+# ---------------------------------------------------------------------------
+# Public documents: other approved material
+# ---------------------------------------------------------------------------
+
+[[documents]]
+id = 1010
+type = "website_page"
+file = "public/product-brochure.md"
+title = "DM-Vac 300 Product Brochure"
+url = "https://demo-medtech.example.com/products/dm-vac-300/brochure"
+kind = "brochure"
+product = "DM-Vac 300"
+revision = "Rev. 02"
+language = "en"
+effective_date = "2025-06-10"
+reviewed = true
+
+[[documents]]
+id = 1011
+type = "website_page"
+file = "public/ordering-information.md"
+title = "DM-Vac 300 Ordering Information"
+url = "https://demo-medtech.example.com/products/dm-vac-300/ordering-information"
+kind = "ordering"
+product = "DM-Vac 300"
+revision = "Rev. 03"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+[[documents]]
+id = 1012
+type = "website_page"
+file = "public/clinician-faq.md"
+title = "DM-Vac 300 Frequently Asked Questions for Clinicians"
+url = "https://demo-medtech.example.com/products/dm-vac-300/clinician-faq"
+kind = "faq"
+product = "DM-Vac 300"
+revision = "Rev. 03"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+[[documents]]
+id = 1013
+type = "website_page"
+file = "public/product-problems.md"
+title = "How to Report a Product Problem with the DM-Vac 300"
+url = "https://demo-medtech.example.com/report-a-problem"
+kind = "reporting"
+product = "DM-Vac 300"
+revision = "Rev. 02"
+language = "en"
+effective_date = "2026-03-01"
+reviewed = true
+
+# ---------------------------------------------------------------------------
+# Internal documents: never shown to the public assistant
+# ---------------------------------------------------------------------------
+
+[[documents]]
+id = -4001
+type = "training_material"
+file = "internal/sales/sales-faq-objection-handling.md"
+source_path = "Sales/Sales FAQ and objection handling.md"
+title = "DM-Vac 300 Sales FAQ and Objection Handling"
+kind = "internal_sales"
+product = "DM-Vac 300"
+revision = "Rev. 03"
+language = "en"
+effective_date = "2026-04-01"
+reviewed = true
+
+[[documents]]
+id = -4002
+type = "training_material"
+file = "internal/distributors/distributor-onboarding-guide.md"
+source_path = "Distributors/Distributor onboarding guide.md"
+title = "DM-Vac 300 Distributor Onboarding Guide"
+kind = "internal_sales"
+product = "DM-Vac 300"
+revision = "Rev. 02"
+language = "en"
+effective_date = "2026-01-15"
+reviewed = true
+
+[[documents]]
+id = -4003
+type = "training_material"
+file = "internal/service/service-bulletin-sb-2026-02.md"
+source_path = "Service/Service bulletin SB-2026-02 false A02 blockage alarm.md"
+title = "Service Bulletin SB-2026-02: False A02 Blockage Alarm with Software 2.0"
+kind = "internal_service"
+product = "DM-Vac 300"
+revision = "Rev. 01"
+language = "en"
+effective_date = "2026-03-05"
+reviewed = true
+
+[[documents]]
+id = -4004
+type = "training_material"
+file = "internal/quality/complaint-intake-procedure.md"
+source_path = "Quality/Complaint intake procedure QP-07.md"
+title = "Complaint Intake Procedure QP-07"
+kind = "internal_policy"
+product = "DM-Vac 300"
+revision = "Rev. 05"
+language = "en"
+effective_date = "2026-05-15"
+reviewed = true
+
+[[documents]]
+id = -4005
+type = "training_material"
+file = "internal/sales/pricing-discount-policy.md"
+source_path = "Sales/Pricing and discount policy 2026.md"
+title = "DM-Vac 300 Pricing and Discount Policy 2026"
+kind = "internal_policy"
+product = "DM-Vac 300"
+revision = "Rev. 01"
+language = "en"
+effective_date = "2026-01-01"
+reviewed = true

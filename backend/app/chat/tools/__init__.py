@@ -96,11 +96,15 @@ _PACK_TOOLS = get_pack().manifest.tools
 # Each DB-backed tool opens a fresh AsyncSession from Deps.session_factory, so PydanticAI
 # can run independent tool calls concurrently.
 PUBLIC_TOOLS: list[Any] = build_pack_tools(
-    _PACK_TOOLS.public, is_internal=False, descriptions=_PACK_TOOLS.descriptions
+    _PACK_TOOLS.public,
+    is_internal=False,
+    descriptions=_PACK_TOOLS.descriptions_for(is_internal=False),
 )
 
 INTERNAL_TOOLS: list[Any] = build_pack_tools(
-    _PACK_TOOLS.internal, is_internal=True, descriptions=_PACK_TOOLS.descriptions
+    _PACK_TOOLS.internal,
+    is_internal=True,
+    descriptions=_PACK_TOOLS.descriptions_for(is_internal=True),
 )
 
 INVESTIGATION_TOOLS: list[Any] = [

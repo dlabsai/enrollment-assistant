@@ -80,7 +80,6 @@ from app.chat.tree_utils import (
     update_active_branch_to_message,
 )
 from app.compliance.scheduled import SCHEDULER_USER_EMAIL
-from app.core.config import settings
 from app.core.rbac import (
     PermissionKey,
     can_view_chat_owner,
@@ -100,6 +99,7 @@ from app.models import (
     User,
 )
 from app.models import Rating as MessageRating
+from app.packs import get_guardrails_blocked_message
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -346,7 +346,7 @@ def _format_message_preview(content: str) -> str:
 def _blocked_display_message(*, blocked: bool | None, blocked_message: str | None) -> str | None:
     if blocked is not True:
         return None
-    return blocked_message or settings.GUARDRAILS_BLOCKED_MESSAGE
+    return blocked_message or get_guardrails_blocked_message()
 
 
 def _message_display_content(

@@ -28,9 +28,10 @@ from app.evals import (
     ModelConfig,
     evaluate,
 )
-from app.evals.case_payloads import validate_eval_case_payload
+from app.evals.case_payloads import load_pack_case_payloads, validate_eval_case_payload
 from app.evals.runtime import EvalRunConfig, EvalSuite
 from app.models import User
+from app.packs import get_pack
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -84,7 +85,7 @@ def format_retrieved_tool_context(tool_calls: list[dict[str, Any]] | None) -> st
 # ============================================================================
 
 
-CHATBOT_JUDGE_SYSTEM_PROMPT = """Evaluate a university chatbot response.
+_CHATBOT_JUDGE_SYSTEM_PROMPT_TEMPLATE = """Evaluate a {assistant_label} response.
 
 You will receive:
 - <user_input>: The user's message to the chatbot
@@ -116,6 +117,10 @@ The response should only contain information from:
 
 ## passed
 True ONLY if both follows_guidelines AND is_grounded are True."""
+
+CHATBOT_JUDGE_SYSTEM_PROMPT = _CHATBOT_JUDGE_SYSTEM_PROMPT_TEMPLATE.format(
+    assistant_label=get_pack().manifest.evals.assistant_label
+)
 
 
 @lru_cache(maxsize=16)
@@ -371,9 +376,17 @@ async def run_chatbot(
     return output
 
 
+def disk_test_cases() -> list[ChatbotInput]:
+    """Return the active pack's chatbot cases, or the built-in ones when it ships none."""
+    payloads = load_pack_case_payloads(EvalSuite.CHATBOT)
+    if payloads is None:
+        return list(TEST_CASES)
+    return [ChatbotInput(**payload) for payload in payloads]
+
+
 def _cases_from_config(config: EvalRunConfig) -> list[ChatbotInput]:
     if config.case_payloads is None:
-        return list(TEST_CASES)
+        return disk_test_cases()
     return [
         ChatbotInput(**validate_eval_case_payload(EvalSuite.CHATBOT, payload))
         for payload in config.case_payloads

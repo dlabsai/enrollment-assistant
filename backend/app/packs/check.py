@@ -16,7 +16,10 @@ from app.chat.template_utils import with_profile
 from app.chat.tools import build_pack_tools
 from app.chat.url_guardrails import normalize_url
 from app.core.config import settings
+from app.evals.case_payloads import EvalCasePayloadError, load_pack_case_payloads
+from app.evals.runtime import EvalSuite
 from app.packs import DEFAULT_PACK_ID, Pack, PackError, available_pack_ids, get_pack, load_pack
+from app.rag.corpus import load_manifest_corpus
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -47,20 +50,57 @@ def check_pack(pack: Pack, *, reference: Pack) -> list[str]:
         except TemplateError as error:
             problems.append(f"template {name} does not render: {error}")
 
+    try:
+        _ = pack.guardrails_blocked_message
+    except PackError as error:
+        problems.append(str(error))
+
     tools = pack.manifest.tools
     for names, is_internal in ((tools.public, False), (tools.internal, True)):
         try:
-            build_pack_tools(names, is_internal=is_internal, descriptions=tools.descriptions)
+            build_pack_tools(
+                names,
+                is_internal=is_internal,
+                descriptions=tools.descriptions_for(is_internal=is_internal),
+            )
         except ValueError as error:
             problems.append(str(error))
-    unused_descriptions = sorted(set(tools.descriptions) - set(tools.public) - set(tools.internal))
+    unused_descriptions = sorted(
+        (set(tools.descriptions) - set(tools.public) - set(tools.internal))
+        | (set(tools.internal_descriptions) - set(tools.internal))
+    )
     if unused_descriptions:
         problems.append(f"descriptions for tools the pack does not use: {unused_descriptions}")
 
     url_guardrails = pack.manifest.url_guardrails
-    for url in (*url_guardrails.public_allowed_urls, *url_guardrails.internal_allowed_urls):
-        if normalize_url(url) is None:
-            problems.append(f"allowed URL is not a valid link target: {url}")
+    profile_values = pack.profile.as_dict()
+    allowed_targets = [*url_guardrails.public_allowed_urls, *url_guardrails.internal_allowed_urls]
+    for key in (
+        *url_guardrails.public_allowed_profile_keys,
+        *url_guardrails.internal_allowed_profile_keys,
+    ):
+        if key in profile_values:
+            allowed_targets.append(profile_values[key])
+        else:
+            problems.append(f"allowed profile key is not in the profile: {key}")
+    problems.extend(
+        f"allowed link target is not a valid URL or e-mail address: {target}"
+        for target in allowed_targets
+        if normalize_url(target) is None
+    )
+
+    corpus_manifest_path = pack.corpus_manifest_path
+    if corpus_manifest_path is not None:
+        try:
+            load_manifest_corpus(corpus_manifest_path)
+        except PackError as error:
+            problems.append(str(error))
+
+    for suite in (EvalSuite.CHATBOT, EvalSuite.GUARDRAILS):
+        try:
+            load_pack_case_payloads(suite, pack)
+        except EvalCasePayloadError as error:
+            problems.append(str(error))
 
     return problems
 

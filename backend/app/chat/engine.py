@@ -64,6 +64,7 @@ from app.core.config import settings
 from app.models import AssistantMessageMetadata as AssistantMessageMetadataRecord
 from app.models import Conversation, Message, PromptSetScope, Rating
 from app.otel_genai import start_genai_tool_span
+from app.packs import get_guardrails_blocked_message
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -123,7 +124,7 @@ def _content_for_llm_history(
     *, role: str, content: str, guardrails_blocked: bool, guardrails_blocked_message: str | None
 ) -> str:
     if role == "assistant" and guardrails_blocked:
-        blocked_message = guardrails_blocked_message or settings.GUARDRAILS_BLOCKED_MESSAGE
+        blocked_message = guardrails_blocked_message or get_guardrails_blocked_message()
         return (
             "[This assistant response was blocked by guardrails. "
             f"The user was shown this message instead: {blocked_message}]"
@@ -1100,7 +1101,7 @@ async def handle_conversation_turn(
 
     # Track if guardrails blocked the response after max retries
     guardrails_blocked = not guardrails_feedback_ok
-    guardrails_blocked_message = settings.GUARDRAILS_BLOCKED_MESSAGE if guardrails_blocked else None
+    guardrails_blocked_message = get_guardrails_blocked_message() if guardrails_blocked else None
 
     response = get_assistant_message_content(assistant_message)
 

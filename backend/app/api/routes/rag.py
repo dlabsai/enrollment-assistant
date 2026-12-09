@@ -45,6 +45,7 @@ from app.models import (
     RagDocumentExclusionEvent,
     User,
 )
+from app.packs import get_pack
 from app.rag.build_notifications import (
     RagBuildLogHandler,
     RagBuildNotificationPublisher,
@@ -606,8 +607,7 @@ def _document_display_url_sort_expr() -> Any:
         (
             Document.type == DocumentType.TRAINING_MATERIAL,
             func.concat(
-                literal("https://demo-university.example.edu/internal/training-materials/"),
-                training_path,
+                literal(get_pack().manifest.corpus.internal_documents_url_prefix), training_path
             ),
         ),
         else_=Document.url,

@@ -9,8 +9,8 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import select
 
-from app.chat.evals.chatbot import TEST_CASES as CHATBOT_TEST_CASES
-from app.chat.evals.guardrails import TEST_CASES as GUARDRAILS_TEST_CASES
+from app.chat.evals.chatbot import disk_test_cases as chatbot_disk_test_cases
+from app.chat.evals.guardrails import disk_test_cases as guardrails_disk_test_cases
 from app.evals.case_payloads import EvalCasePayloadError
 from app.evals.case_payloads import validate_eval_case_payload as _validate_eval_case_payload
 from app.evals.runtime import EvalSuite
@@ -98,9 +98,9 @@ def validate_eval_case_payload(
 
 def _disk_case_payloads(suite: EvalSuite) -> list[dict[str, Any]]:
     if suite is EvalSuite.CHATBOT:
-        return [asdict(test_case) for test_case in CHATBOT_TEST_CASES]
+        return [asdict(test_case) for test_case in chatbot_disk_test_cases()]
     if suite is EvalSuite.GUARDRAILS:
-        return [asdict(test_case) for test_case in GUARDRAILS_TEST_CASES]
+        return [asdict(test_case) for test_case in guardrails_disk_test_cases()]
     raise EvalCaseValidationError(f"Unsupported eval suite: {suite.value}")
 
 

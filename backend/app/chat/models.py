@@ -1,16 +1,20 @@
 import logging
 from collections.abc import Sequence
 from datetime import datetime  # noqa: TC003
-from pathlib import Path
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, TypeAdapter
 
+from app.packs import get_rag_data_dir
 from app.utils import ensure_dir
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_INDENT = 4
-RAG_DATA_DIR = Path(__file__).parent.parent / "rag" / "data"
+RAG_DATA_DIR = get_rag_data_dir()
 
 
 def _dump_models_to_json_bytes[T: BaseModel](

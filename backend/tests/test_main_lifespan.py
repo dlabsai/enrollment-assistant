@@ -33,7 +33,11 @@ async def test_lifespan_stops_worker_before_provider_and_database_shutdown(
     async def fake_close_telemetry_database_pool() -> None:
         events.append("close_telemetry")
 
+    async def fake_ensure_deployment_pack() -> None:
+        events.append("pack_checked")
+
     monkeypatch.setattr(main.settings, "SCHEDULER", False)
+    monkeypatch.setattr(main, "ensure_deployment_pack", fake_ensure_deployment_pack)
     monkeypatch.setattr(main, "start_worker", fake_start_worker)
     monkeypatch.setattr(main, "close_embedding_client", fake_close_embedding_client)
     monkeypatch.setattr(main, "close_provider_http_clients", fake_close_provider_http_clients)
@@ -45,6 +49,7 @@ async def test_lifespan_stops_worker_before_provider_and_database_shutdown(
         events.append("running")
 
     assert events == [
+        "pack_checked",
         "worker_started",
         "running",
         "worker_stopped",

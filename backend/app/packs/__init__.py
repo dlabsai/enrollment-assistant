@@ -14,7 +14,7 @@ import tomllib
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from jinja2.exceptions import UndefinedError
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
@@ -45,8 +45,16 @@ class PackTools(_PackModel):
 
     public: tuple[str, ...]
     internal: tuple[str, ...]
-    # Optional replacements for a tool's docstring, keyed by tool name.
+    # Optional replacements for a tool's docstring, keyed by tool name. Entries in
+    # internal_descriptions win for internal conversations, so the public wording never
+    # has to mention internal documents.
     descriptions: dict[str, str] = {}
+    internal_descriptions: dict[str, str] = {}
+
+    def descriptions_for(self, *, is_internal: bool) -> dict[str, str]:
+        if is_internal:
+            return {**self.descriptions, **self.internal_descriptions}
+        return dict(self.descriptions)
 
 
 class PackUrlGuardrails(_PackModel):
@@ -56,6 +64,10 @@ class PackUrlGuardrails(_PackModel):
     # Links the prompts may use even when no indexed document contains them.
     public_allowed_urls: tuple[str, ...] = ()
     internal_allowed_urls: tuple[str, ...] = ()
+    # Profile keys whose values (URLs or e-mail addresses) are allowed as well, so an
+    # overlay that changes a contact detail does not have to repeat it here.
+    public_allowed_profile_keys: tuple[str, ...] = ()
+    internal_allowed_profile_keys: tuple[str, ...] = ()
 
     @field_validator("relative_url_base")
     @classmethod
@@ -66,14 +78,47 @@ class PackUrlGuardrails(_PackModel):
         return normalized
 
 
+class PackCorpus(_PackModel):
+    # "demo_university" generates the built-in higher-education sample corpus.
+    # "manifest" indexes the Markdown files listed in a corpus manifest.
+    source: Literal["demo_university", "manifest"]
+    # Relative to the pack directory; used when source is "manifest".
+    manifest: str = "corpus/manifest.toml"
+    # Internal documents have no public URL; links to them are shown under this prefix.
+    internal_documents_url_prefix: str
+
+    @field_validator("internal_documents_url_prefix")
+    @classmethod
+    def _validate_internal_documents_url_prefix(cls, value: str) -> str:
+        if re.fullmatch(r"https?://[^/\s]+(/\S*)?", value) is None:
+            raise ValueError("must be an http(s) URL")
+        return value if value.endswith("/") else f"{value}/"
+
+
+class PackEvals(_PackModel):
+    # How the eval judges refer to the assistant and to the organisation whose rules
+    # the guardrails enforce.
+    assistant_label: str
+    organization_name: str
+    # JSON files with the pack's eval cases, relative to the pack directory. When a
+    # suite has no file, the built-in higher-education cases are used.
+    chatbot_cases: str | None = None
+    guardrails_cases: str | None = None
+
+
 class PackManifest(_PackModel):
     id: str
     name: str
     version: str
     # Relative to the pack directory.
     templates_dir: str = "templates"
+    # Shown instead of an answer that guardrails rejected on every attempt. May refer
+    # to profile values as {key}.
+    guardrails_blocked_message: str
     tools: PackTools
     url_guardrails: PackUrlGuardrails
+    corpus: PackCorpus
+    evals: PackEvals
 
 
 class Profile:
@@ -104,6 +149,42 @@ class Pack:
     directory: Path
     templates_dir: Path
     profile: Profile
+    overlay_dir: Path | None = None
+
+    @property
+    def guardrails_blocked_message(self) -> str:
+        """Return the canned blocked-answer reply with profile values filled in."""
+        try:
+            return self.manifest.guardrails_blocked_message.format_map(self.profile.as_dict())
+        except (KeyError, IndexError, ValueError) as error:
+            raise PackError(
+                f"guardrails_blocked_message of pack {self.manifest.id!r} refers to an "
+                f"unknown profile key or is malformed: {error}"
+            ) from error
+
+    def resolve_file(self, relative_path: str) -> Path:
+        """Return a pack file, preferring the overlay's copy when it has one."""
+        if self.overlay_dir is not None:
+            overlay_path = self.overlay_dir / relative_path
+            if overlay_path.is_file():
+                return overlay_path
+        return self.directory / relative_path
+
+    @property
+    def corpus_manifest_path(self) -> Path | None:
+        """Return the corpus manifest to index, or None for the built-in sample corpus.
+
+        A corpus in the overlay replaces the pack's corpus, so a prospect's documents
+        can be loaded without touching the repository.
+        """
+        corpus = self.manifest.corpus
+        if self.overlay_dir is not None:
+            overlay_manifest = self.overlay_dir / corpus.manifest
+            if overlay_manifest.is_file():
+                return overlay_manifest
+        if corpus.source == "manifest":
+            return self.directory / corpus.manifest
+        return None
 
 
 def available_pack_ids(packs_dir: Path = PACKS_DIR) -> list[str]:
@@ -170,6 +251,7 @@ def load_pack(
         directory=directory,
         templates_dir=templates_dir,
         profile=Profile(profile_values),
+        overlay_dir=overlay_dir,
     )
 
 
@@ -180,3 +262,22 @@ def get_pack() -> Pack:
         Path(settings.PACK_OVERLAY_DIR).expanduser() if settings.PACK_OVERLAY_DIR else None
     )
     return load_pack(settings.PACK, overlay_dir=overlay_dir)
+
+
+def get_rag_data_dir() -> Path:
+    """Return the directory for the generated knowledge-base source files.
+
+    The default pack keeps the original location, whose files are tracked in the
+    repository. Other packs get their own untracked subdirectory, so one pack's or one
+    prospect's documents never overwrite another's.
+    """
+    if settings.RAG_DATA_DIR:
+        return Path(settings.RAG_DATA_DIR).expanduser()
+    default_dir = PACKS_DIR.parent / "rag" / "data"
+    pack_id = get_pack().manifest.id
+    return default_dir if pack_id == DEFAULT_PACK_ID else default_dir / pack_id
+
+
+def get_guardrails_blocked_message() -> str:
+    """Return the canned reply for a blocked answer; the setting overrides the pack."""
+    return settings.GUARDRAILS_BLOCKED_MESSAGE or get_pack().guardrails_blocked_message

@@ -18,6 +18,7 @@ from app.core.config import settings
 from app.core.db import close_database_pools
 from app.db_observability import DatabaseObservabilityMiddleware
 from app.otel import close_telemetry_database_pool, configure_otel_span_processor
+from app.packs.deployment import ensure_deployment_pack
 from app.scheduler import configure_scheduler_jobs, scheduler
 from app.utils import configure_observability, logger
 
@@ -48,6 +49,7 @@ def custom_generate_unique_id(route: APIRoute) -> str:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+    await ensure_deployment_pack()
     scheduler_started = False
     compliance_worker = start_worker()
     chat_insights_worker = start_chat_insights_worker()

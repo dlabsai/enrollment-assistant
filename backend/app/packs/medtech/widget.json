@@ -1,0 +1,30 @@
+{
+  "assistant_name": "DM-Vac Product Assistant",
+  "organization_name": "Demo MedTech GmbH",
+  "header": {
+    "title": "DM-Vac Product Assistant",
+    "subtitle": "Product information for healthcare professionals and distributors"
+  },
+  "welcome_message": "Hello. I am an AI assistant for the DM-Vac 300 Negative Pressure Wound Therapy System. I answer from the approved product documents, such as the instructions for use. I cannot give advice for an individual patient.",
+  "input_placeholder": "Ask about the DM-Vac 300",
+  "footer_contact": {
+    "text": "Technical Support",
+    "email": "support@demo-medtech.example.com",
+    "phone": "+49 30 23125 300",
+    "hours": "Monday to Friday, 08:00 to 18:00 Central European Time"
+  },
+  "reporting": {
+    "text": "Report a product problem",
+    "url": "https://demo-medtech.example.com/report-a-problem",
+    "email": "vigilance@demo-medtech.example.com"
+  },
+  "consent": {
+    "version": "2026-12-01",
+    "title": "Before you start",
+    "text": "You are chatting with an AI assistant, not a person. The assistant gives general product information from the approved documents of Demo MedTech GmbH. It does not give medical advice, and decisions about a patient are made by the treating clinician.\n\nDo not enter names, dates of birth or any other information that identifies a patient.\n\nThis conversation is recorded. Demo MedTech staff may review it for quality and product safety purposes. If you describe a problem with a product, Demo MedTech may treat your message as a product complaint. To report a product problem, please also use the official reporting channel shown below the chat.",
+    "acknowledgment_label": "I understand",
+    "privacy_url": "https://demo-medtech.example.com/privacy",
+    "fields": []
+  },
+  "disclaimer": "AI-generated answers based on approved product documents. Always read the current instructions for use."
+}

@@ -5,6 +5,16 @@ import pytest
 from app.rag import pipeline
 
 
+@pytest.fixture(autouse=True)
+def skip_deployment_pack_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests replace every database dependency with a fake."""
+
+    async def fake_ensure_deployment_pack() -> None:
+        return None
+
+    monkeypatch.setattr(pipeline, "ensure_deployment_pack", fake_ensure_deployment_pack)
+
+
 @pytest.mark.asyncio
 async def test_pipeline_ingests_demo_corpus_before_build(monkeypatch: pytest.MonkeyPatch) -> None:
     events: list[str] = []
@@ -23,8 +33,8 @@ async def test_pipeline_ingests_demo_corpus_before_build(monkeypatch: pytest.Mon
 
     async def fake_to_thread(func: object, *args: object, **kwargs: object) -> object:
         del args, kwargs
-        if func is pipeline.write_demo_rag_data:
-            events.append("write_demo_rag_data")
+        if func is pipeline.write_pack_rag_data:
+            events.append("write_pack_rag_data")
             return FakeDemoStats()
         events.append(getattr(func, "__name__", "unknown"))
         return None
@@ -109,8 +119,8 @@ async def test_pipeline_ingests_demo_corpus_before_build(monkeypatch: pytest.Mon
 
     await pipeline.run_rag_sync_pipeline(job_name="test", progress_callback=progress_callback)
 
-    assert events.index("start_job") < events.index("write_demo_rag_data")
-    assert events.index("write_demo_rag_data") < events.index("build_search_db")
+    assert events.index("start_job") < events.index("write_pack_rag_data")
+    assert events.index("write_pack_rag_data") < events.index("build_search_db")
     assert "release" in events
     assert vacuum_statements == [
         "VACUUM ANALYZE document",
@@ -159,7 +169,7 @@ async def test_pipeline_stops_between_steps_when_cancellation_requested(
         finish_statuses.append(status)
 
     async def fake_rag_build_cancellation_requested(*_: object) -> bool:
-        return "write_demo_rag_data" in events
+        return "write_pack_rag_data" in events
 
     monkeypatch.setattr(
         pipeline, "try_acquire_rag_pipeline_lock", fake_try_acquire_rag_pipeline_lock
@@ -178,7 +188,7 @@ async def test_pipeline_stops_between_steps_when_cancellation_requested(
         await pipeline.run_rag_sync_pipeline(job_name="test")
 
     assert "start_job" in events
-    assert "write_demo_rag_data" in events
+    assert "write_pack_rag_data" in events
     assert "release" in events
     assert finish_statuses == ["cancelled"]
 
