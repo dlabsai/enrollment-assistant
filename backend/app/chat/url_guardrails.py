@@ -14,7 +14,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.chat.url_guardrails_config import get_prompt_allowed_urls
+from app.chat.url_guardrails_config import (
+    are_blog_urls_banned,
+    get_prompt_allowed_urls,
+    get_relative_url_base,
+)
 from app.models import Document, DocumentType, GuardrailUrlRegistry
 from app.rag.training_materials.urls import training_material_demo_url_from_url
 from app.utils import current_time_utc
@@ -29,7 +33,6 @@ _URL_QUOTE_DELIMITERS = (
 _URL_BOUNDARY_CHARS = "<>()[]{}" + _URL_QUOTE_DELIMITERS
 _URL_TOKEN_CHARACTER = rf"[^\s{re.escape(_URL_BOUNDARY_CHARS)}]"
 _TRAILING_URL_PUNCTUATION = ".,;:!?)]}>*" + _URL_QUOTE_DELIMITERS
-_RELATIVE_URL_BASE = "https://demo-university.example.edu"
 
 _HTTP_URL_PATTERN = re.compile(rf"https?://{_URL_TOKEN_CHARACTER}+", re.IGNORECASE)
 _MAILTO_PATTERN = re.compile(rf"mailto:{_URL_TOKEN_CHARACTER}+", re.IGNORECASE)
@@ -173,7 +176,7 @@ def normalize_url(url: str) -> str | None:
         return _normalize_mailto(f"mailto:{candidate}")
 
     if _RELATIVE_URL_PATTERN.fullmatch(candidate) is not None:
-        return normalize_url(f"{_RELATIVE_URL_BASE}{candidate}")
+        return normalize_url(f"{get_relative_url_base()}{candidate}")
 
     if _BARE_DOMAIN_PATTERN.fullmatch(candidate) is not None:
         return normalize_url(f"https://{candidate}")
@@ -203,6 +206,8 @@ def collect_normalized_urls(text: str) -> set[str]:
 
 
 def is_blog_url(url: str) -> bool:
+    if not are_blog_urls_banned():
+        return False
     path = urlsplit(url).path.lower()
     return "/blog" in path
 

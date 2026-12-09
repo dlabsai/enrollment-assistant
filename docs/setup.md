@@ -97,6 +97,8 @@ Backend settings come from process environment variables and, for host-based dev
 | `DEBUG` | Enables debug behavior for local development. |
 | `BACKEND_CORS_ORIGINS` | Comma-separated list of allowed browser origins; `FRONTEND_HOST` is also allowed. |
 | `PROJECT_NAME` | Internal project label. |
+| `PACK` | Vertical pack under `backend/app/packs/`. Defaults to `higher_ed`. See [packs.md](./packs.md). |
+| `PACK_OVERLAY_DIR` | Optional private directory whose `profile.toml` overrides the pack's organisation variables. |
 
 ### Databases
 
