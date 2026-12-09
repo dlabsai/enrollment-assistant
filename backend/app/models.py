@@ -654,6 +654,13 @@ class GuardrailUrlRegistry(Base):
     urls: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
 
 
+class DeploymentMeta(Base):
+    """Facts about what this database was set up for, such as its vertical pack."""
+
+    key: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    value: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
+
+
 class EvalRunJob(Base):
     run_id: Mapped[str] = mapped_column(String(32), nullable=False, unique=True, index=True)
     started_by_user_id: Mapped[UUID] = mapped_column(

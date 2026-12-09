@@ -91,6 +91,7 @@ from app.otel import (
     span_persistence_scope,
     wait_for_pending_spans,
 )
+from app.packs import get_guardrails_blocked_message
 from app.prompt_sets import get_template_filenames_for_scope, hash_prompt_templates
 from app.utils import current_time_utc, logger
 
@@ -145,7 +146,7 @@ def generation_request_fingerprint(request: ChatRequest) -> str:
 
 def _visible_assistant_content(message: Message | MessageOut) -> str:
     if message.guardrails_blocked:
-        return message.guardrails_blocked_message or settings.GUARDRAILS_BLOCKED_MESSAGE
+        return message.guardrails_blocked_message or get_guardrails_blocked_message()
     return message.content
 
 
@@ -1268,7 +1269,7 @@ async def retry_internal_message_grounding(
     await session.commit()
 
     assistant_answer = (
-        assistant_message.guardrails_blocked_message or settings.GUARDRAILS_BLOCKED_MESSAGE
+        assistant_message.guardrails_blocked_message or get_guardrails_blocked_message()
         if assistant_message.guardrails_blocked
         else assistant_message.content
     )

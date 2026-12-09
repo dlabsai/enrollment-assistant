@@ -12,8 +12,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from app.chat.tools.utils import get_azure_openai_client
 from app.core.db import engine, get_session
+from app.packs.deployment import ensure_deployment_pack
 from app.rag.build import build_search_db
-from app.rag.demo_corpus.generate import write_demo_rag_data
+from app.rag.corpus import write_pack_rag_data
 from app.rag.job_tracking import (
     create_rag_build_job,
     finish_rag_build_job,
@@ -175,6 +176,7 @@ async def run_rag_sync_pipeline(
     started_by_user_id: UUID | None = None,
     job_started_callback: RagPipelineJobStartedCallback | None = None,
 ) -> UUID:
+    await ensure_deployment_pack()
     job_id = await create_rag_build_job(
         job_name=job_name,
         trigger=job_trigger,
@@ -231,8 +233,8 @@ async def run_rag_sync_pipeline(
         await _publish_progress(publish_progress, steps, current_step=None)
 
         async def run_demo_corpus_ingest() -> None:
-            stats = await asyncio.to_thread(write_demo_rag_data)
-            logger.info("Wrote Demo University RAG corpus: %s documents", stats.total_documents)
+            stats = await asyncio.to_thread(write_pack_rag_data)
+            logger.info("Wrote RAG corpus: %s documents", stats.total_documents)
 
         await run_step(
             _PipelineStepDefinition(key="demo_corpus_ingest", label="Demo corpus ingest"),

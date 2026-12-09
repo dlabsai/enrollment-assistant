@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from pydantic_core import ValidationError
 
+from app.packs import PackError
 from app.rag.utils import configure_logging
 
 if TYPE_CHECKING:
@@ -113,7 +114,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except KeyboardInterrupt:
         logger.warning("Interrupted")
         return 130
-    except ValidationError as exc:
+    except (ValidationError, PackError) as exc:
         logger.critical("Invalid configuration: %s", exc)
         return 2
     except Exception:

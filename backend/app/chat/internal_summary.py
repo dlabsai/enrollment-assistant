@@ -19,6 +19,7 @@ from app.core.db import get_session
 from app.models import Conversation, Message, PromptSetScope
 from app.otel import otel_export_scope
 from app.otel_genai import genai_helper_trace_scope
+from app.packs import get_guardrails_blocked_message
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
@@ -40,7 +41,7 @@ def _format_transcript(messages: Iterable[Message]) -> str:
 
 def _message_content_for_summary(message: Message) -> str:
     if message.role == "assistant" and message.guardrails_blocked:
-        blocked_message = message.guardrails_blocked_message or settings.GUARDRAILS_BLOCKED_MESSAGE
+        blocked_message = message.guardrails_blocked_message or get_guardrails_blocked_message()
         return (
             "[This assistant response was blocked by guardrails. "
             f"The user was shown this message instead: {blocked_message}]"

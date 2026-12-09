@@ -1,0 +1,23 @@
+# Organisation variables for the fictional medtech demo pack.
+# Used in prompt templates as {{ profile.<key> }}. Every value must be a string.
+# Demo MedTech GmbH and the DM-Vac 300 do not exist; all contact details are placeholders.
+
+organization_name = "Demo MedTech GmbH"
+organization_short_name = "Demo MedTech"
+assistant_name = "DM-Vac Product Assistant"
+
+product_name = "DM-Vac 300 Negative Pressure Wound Therapy System"
+product_short_name = "DM-Vac 300"
+
+website_url = "https://demo-medtech.example.com"
+ifu_library_url = "https://demo-medtech.example.com/ifu/"
+
+support_email = "support@demo-medtech.example.com"
+support_phone = "+49 30 23125 300"
+
+# Official channel for product problems, complaints and incident reports.
+complaint_reporting_url = "https://demo-medtech.example.com/report-a-problem"
+complaint_reporting_email = "vigilance@demo-medtech.example.com"
+
+# Wording used when the assistant routes a commercial question on the public side.
+sales_contact = "your Demo MedTech sales representative or authorised distributor"

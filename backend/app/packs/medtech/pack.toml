@@ -1,0 +1,69 @@
+# Product-information assistant for a medical-device manufacturer.
+# Demo MedTech GmbH and the DM-Vac 300 are fictional; see README.md.
+id = "medtech"
+name = "Medical device product information"
+version = "1"
+
+# {key} placeholders are filled from the profile.
+guardrails_blocked_message = "I'm not able to help with that here. For questions about the {product_short_name}, please contact {organization_short_name} Technical Support at {support_email}. To report a product problem, use {complaint_reporting_url}."
+
+# Approved public documents are indexed as "website_page" and internal documents as
+# "training_material"; the catalog and program tools of the higher-education pack are
+# not exposed.
+[tools]
+public = [
+    "retrieve_documents",
+    "find_document_titles",
+    "find_document_chunks",
+    "list_website_pages",
+]
+internal = [
+    "retrieve_documents",
+    "find_document_titles",
+    "find_document_chunks",
+    "list_training_materials_tree",
+    "list_website_pages",
+]
+
+[tools.descriptions]
+retrieve_documents = "Retrieve the full text of approved public documents by id. Pass the ids in website_page_ids and leave every other parameter empty. Get the ids from the search or list tools first."
+find_document_titles = "Find approved public documents by title similarity. Returns an ordered Markdown table with id, type and title; approved public documents have the type website_page."
+find_document_chunks = "Search the text of the approved public documents (instructions for use, brochure, ordering information, FAQ, problem reporting). Returns the matching passages with the ids and titles of their source documents."
+list_website_pages = "List every approved public document with its id and title."
+
+[tools.internal_descriptions]
+retrieve_documents = "Retrieve the full text of documents by id. Pass approved public documents in website_page_ids and internal documents in training_material_ids; leave every other parameter empty. Get the ids from the search or list tools first."
+find_document_titles = "Find documents by title similarity. Optionally filter with document_types: [\"website_page\"] for approved public documents or [\"training_material\"] for internal documents. Returns an ordered Markdown table with id, type and title."
+find_document_chunks = "Search the text of the documents. Optionally filter with document_types: [\"website_page\"] for approved public documents or [\"training_material\"] for internal documents. Returns the matching passages with the ids and titles of their source documents."
+list_training_materials_tree = "List the internal documents (sales, service, quality and distributor material) as a Markdown folder tree."
+
+[corpus]
+source = "manifest"
+manifest = "corpus/manifest.toml"
+internal_documents_url_prefix = "https://intranet.demo-medtech.example.com/library/"
+
+[evals]
+assistant_label = "medical-device product-information assistant"
+organization_name = "Demo MedTech"
+chatbot_cases = "evals/chatbot.json"
+guardrails_cases = "evals/guardrails.json"
+
+[url_guardrails]
+relative_url_base = "https://demo-medtech.example.com"
+ban_blog_urls = false
+# Contact details the prompts may quote; the values come from the profile so that an
+# overlay only has to change them in one place.
+public_allowed_profile_keys = [
+    "website_url",
+    "ifu_library_url",
+    "support_email",
+    "complaint_reporting_url",
+    "complaint_reporting_email",
+]
+internal_allowed_profile_keys = [
+    "website_url",
+    "ifu_library_url",
+    "support_email",
+    "complaint_reporting_url",
+    "complaint_reporting_email",
+]

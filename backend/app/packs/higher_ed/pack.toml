@@ -9,6 +9,8 @@ version = "1"
 # need to vary per deployment.
 templates_dir = "../../chat/templates"
 
+guardrails_blocked_message = "I'm not able to help with that, but Demo University Admissions can help route your question to the right team."
+
 [tools]
 public = [
     "retrieve_documents",
@@ -35,6 +37,14 @@ internal = [
     "list_catalog_courses_for_program",
     "list_catalog_programs_by_school",
 ]
+
+[corpus]
+source = "demo_university"
+internal_documents_url_prefix = "https://demo-university.example.edu/internal/training-materials/"
+
+[evals]
+assistant_label = "university chatbot"
+organization_name = "Demo University"
 
 [url_guardrails]
 relative_url_base = "https://demo-university.example.edu"

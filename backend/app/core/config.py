@@ -74,6 +74,9 @@ class Settings(BaseSettings):
     # profile.toml overrides the pack's organisation variables for this deployment.
     PACK: str = "higher_ed"
     PACK_OVERLAY_DIR: str = ""
+    # Directory for the generated knowledge-base source files. Empty uses the pack's
+    # default under app/rag/data/.
+    RAG_DATA_DIR: str = ""
 
     POSTGRES_SERVER: str = ""
     POSTGRES_PORT: int = 5432
@@ -167,10 +170,8 @@ class Settings(BaseSettings):
     # Guardrails configuration
     ENABLE_GUARDRAILS: bool = True
     MAX_GUARDRAILS_RETRIES: int = 2
-    GUARDRAILS_BLOCKED_MESSAGE: str = (
-        "I'm not able to help with that, but Demo University Admissions can help route "
-        "your question to the right team."
-    )
+    # Overrides the pack's canned reply for answers that guardrails rejected every time.
+    GUARDRAILS_BLOCKED_MESSAGE: str = ""
 
     # Manual and scheduled screening: one bounded executor per web process, no transcript logging.
     COMPLIANCE_WORKER_ENABLED: bool = True

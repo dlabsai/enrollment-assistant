@@ -6,10 +6,15 @@ from app.packs import get_pack
 
 
 def get_prompt_allowed_urls(*, is_internal: bool) -> tuple[str, ...]:
-    url_guardrails = get_pack().manifest.url_guardrails
+    pack = get_pack()
+    url_guardrails = pack.manifest.url_guardrails
     if is_internal:
-        return url_guardrails.internal_allowed_urls
-    return url_guardrails.public_allowed_urls
+        urls = url_guardrails.internal_allowed_urls
+        profile_keys = url_guardrails.internal_allowed_profile_keys
+    else:
+        urls = url_guardrails.public_allowed_urls
+        profile_keys = url_guardrails.public_allowed_profile_keys
+    return (*urls, *(getattr(pack.profile, key) for key in profile_keys))
 
 
 def get_relative_url_base() -> str:

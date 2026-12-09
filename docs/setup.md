@@ -98,7 +98,8 @@ Backend settings come from process environment variables and, for host-based dev
 | `BACKEND_CORS_ORIGINS` | Comma-separated list of allowed browser origins; `FRONTEND_HOST` is also allowed. |
 | `PROJECT_NAME` | Internal project label. |
 | `PACK` | Vertical pack under `backend/app/packs/`. Defaults to `higher_ed`. See [packs.md](./packs.md). |
-| `PACK_OVERLAY_DIR` | Optional private directory whose `profile.toml` overrides the pack's organisation variables. |
+| `PACK_OVERLAY_DIR` | Optional private directory that overrides the pack's organisation variables, corpus and eval cases for one deployment. |
+| `RAG_DATA_DIR` | Optional directory for the generated knowledge-base source files. Defaults to the pack's directory under `backend/app/rag/data/`. |
 
 ### Databases
 
@@ -157,7 +158,7 @@ Backend settings come from process environment variables and, for host-based dev
 | --- | --- |
 | `ENABLE_GUARDRAILS` | Enables the guardrails validation loop. |
 | `MAX_GUARDRAILS_RETRIES` | Number of chatbot retries after guardrails reject a draft answer. |
-| `GUARDRAILS_BLOCKED_MESSAGE` | Canned message shown when all guardrails retries are rejected. |
+| `GUARDRAILS_BLOCKED_MESSAGE` | Overrides the pack's canned message shown when all guardrails retries are rejected. |
 
 ### Compliance screening
 

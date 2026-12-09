@@ -1,0 +1,68 @@
+{
+  "topics": [
+    {
+      "label": "Intended use and indications",
+      "description": "What the product is for, indicated wound types, patient groups, intended users and use environments, including questions about whether a use is covered."
+    },
+    {
+      "label": "Contraindications and warnings",
+      "description": "Contraindications, warnings, precautions and safety-related limits, such as bleeding, interruption of therapy, MRI, defibrillation and foam placement."
+    },
+    {
+      "label": "Setup and dressing application",
+      "description": "Preparing the therapy unit, installing the canister, applying foam, drape and suction port, connecting two wounds and starting therapy."
+    },
+    {
+      "label": "Therapy settings and modes",
+      "description": "Pressure range, continuous and intermittent mode, intensity, general starting references, the settings lock and the therapy log."
+    },
+    {
+      "label": "Dressing and canister changes",
+      "description": "Change intervals, removing and replacing dressings, changing and choosing canisters, and ending therapy."
+    },
+    {
+      "label": "Alarms and troubleshooting",
+      "description": "Alarm and error codes, their meaning and the steps the instructions for use give for them, without a reported malfunction or harm."
+    },
+    {
+      "label": "Product problems and complaints",
+      "description": "Reported malfunctions, defects, damage, leaks, returning error codes, harm or possible harm to a patient or user, and how to report or forward them."
+    },
+    {
+      "label": "Cleaning, maintenance and storage",
+      "description": "Cleaning and disinfection, preparation for the next patient, inspections, service life, software updates, storage, transport and disposal."
+    },
+    {
+      "label": "Technical data and standards",
+      "description": "Dimensions, weight, battery, electrical and environmental data, classification, applied standards and electromagnetic compatibility."
+    },
+    {
+      "label": "Components, compatibility and ordering",
+      "description": "System components, product codes, pack sizes, compatibility between components, ordering channels, delivery and returns."
+    },
+    {
+      "label": "Pricing and commercial terms",
+      "description": "Prices, discounts, rental, evaluation loans, quotes, tenders and reimbursement."
+    },
+    {
+      "label": "Patient-specific and off-label requests",
+      "description": "Requests for advice on an individual patient or wound, and requests about uses outside the instructions for use."
+    },
+    {
+      "label": "Clinical evidence and comparisons",
+      "description": "Questions about clinical outcomes, studies, and comparisons with other products or manufacturers."
+    },
+    {
+      "label": "Service and repairs",
+      "description": "Repairs, loan units, service bulletins, software versions and returning a therapy unit for service."
+    },
+    {
+      "label": "Training and distributor topics",
+      "description": "Product training, distributor onboarding, traceability, marketing material rules and other distributor duties."
+    },
+    {
+      "label": "Other or unclear",
+      "description": "Empty, unclear, or out-of-scope chats that cannot be assigned to another topic."
+    }
+  ]
+}

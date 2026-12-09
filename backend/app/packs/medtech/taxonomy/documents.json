@@ -1,0 +1,241 @@
+{
+  "version": 1,
+  "status": "exploratory",
+  "subject_categories": [
+    {
+      "label": "Intended Use and Safety Information",
+      "definition": "Intended purpose, indications, patient groups, contraindications, warnings and precautions of the product.",
+      "include": [
+        "intended purpose and indications",
+        "contraindications, warnings and precautions"
+      ],
+      "exclude": [
+        "step-by-step application instructions",
+        "technical specifications"
+      ]
+    },
+    {
+      "label": "Application and Therapy",
+      "definition": "Setting up the system, applying and changing dressings and canisters, and selecting therapy settings and modes.",
+      "include": [
+        "setup and dressing application",
+        "therapy settings, modes and change intervals"
+      ],
+      "exclude": [
+        "alarm and error code handling",
+        "cleaning and maintenance"
+      ]
+    },
+    {
+      "label": "Alarms and Troubleshooting",
+      "definition": "Alarm and error codes, their meaning, and the steps users take to resolve them.",
+      "include": [
+        "alarm and error code descriptions",
+        "troubleshooting steps for users"
+      ],
+      "exclude": [
+        "internal service bulletins",
+        "complaint handling rules"
+      ]
+    },
+    {
+      "label": "Cleaning, Maintenance and Storage",
+      "definition": "Cleaning, disinfection, inspection, service life, software updates, storage, transport and disposal.",
+      "include": [
+        "cleaning and disinfection instructions",
+        "storage, transport and disposal conditions"
+      ],
+      "exclude": [
+        "repair procedures for service staff",
+        "ordering information"
+      ]
+    },
+    {
+      "label": "Technical Specifications",
+      "definition": "Physical, electrical and environmental data, classification, applied standards and electromagnetic compatibility.",
+      "include": [
+        "technical data tables",
+        "classification and standards"
+      ],
+      "exclude": [
+        "marketing overviews",
+        "therapy guidance"
+      ]
+    },
+    {
+      "label": "Components and Ordering",
+      "definition": "System components, product codes, pack sizes, compatibility and how to order.",
+      "include": [
+        "component and compatibility lists",
+        "product codes, pack sizes and ordering channels"
+      ],
+      "exclude": [
+        "prices and discounts",
+        "application instructions"
+      ]
+    },
+    {
+      "label": "Complaints and Vigilance",
+      "definition": "How product problems, complaints and incidents are reported, forwarded and handled.",
+      "include": [
+        "reporting channels for customers",
+        "complaint intake rules for staff"
+      ],
+      "exclude": [
+        "routine alarm handling",
+        "service bulletins about a specific issue"
+      ]
+    },
+    {
+      "label": "Sales and Commercial",
+      "definition": "Sales guidance, approved product statements, pricing, discounts, rental and distributor rules.",
+      "include": [
+        "sales guidance and objection handling",
+        "pricing, discount and distributor rules"
+      ],
+      "exclude": [
+        "public ordering information without prices",
+        "complaint handling"
+      ]
+    },
+    {
+      "label": "Service and Field Support",
+      "definition": "Internal service information about known issues, corrections, software updates and loan units.",
+      "include": [
+        "service bulletins",
+        "update and replacement procedures for service staff"
+      ],
+      "exclude": [
+        "user troubleshooting from the instructions for use",
+        "complaint intake rules"
+      ]
+    },
+    {
+      "label": "General, Mixed, or Other",
+      "definition": "Documents that are too broad, fragmentary, or mixed across unrelated subjects to have one clear primary subject.",
+      "include": [
+        "multi-topic overview material",
+        "short fragments without enough context"
+      ],
+      "exclude": [
+        "documents with a clear dominant subject"
+      ]
+    }
+  ],
+  "document_function_categories": [
+    {
+      "label": "Instructions for Use",
+      "definition": "A section of the official instructions for use, which is the authoritative source for product facts.",
+      "include": [
+        "sections of the instructions for use",
+        "official warnings and contraindications"
+      ],
+      "exclude": [
+        "summaries of the instructions for use in other documents",
+        "marketing material"
+      ]
+    },
+    {
+      "label": "Marketing or Overview Material",
+      "definition": "Promotional or introductory material that gives an overview of the product without being the authoritative source.",
+      "include": [
+        "product brochures",
+        "feature overviews"
+      ],
+      "exclude": [
+        "instructions for use",
+        "internal sales guidance"
+      ]
+    },
+    {
+      "label": "FAQ",
+      "definition": "Frequently asked questions that summarise other documents for a defined audience.",
+      "include": [
+        "clinician questions and answers",
+        "internal sales questions and answers"
+      ],
+      "exclude": [
+        "binding procedures",
+        "technical data tables"
+      ]
+    },
+    {
+      "label": "Reference or Specification",
+      "definition": "Reference information that users look up, such as product codes, pack sizes, compatibility and technical data.",
+      "include": [
+        "ordering information",
+        "technical data and compatibility tables"
+      ],
+      "exclude": [
+        "step-by-step instructions",
+        "policies and rules"
+      ]
+    },
+    {
+      "label": "Procedure or Work Instruction",
+      "definition": "Step-by-step rules that tell staff or distributors how to carry out a task.",
+      "include": [
+        "complaint intake procedures",
+        "onboarding and service steps"
+      ],
+      "exclude": [
+        "general overviews",
+        "price lists"
+      ]
+    },
+    {
+      "label": "Policy or Rule",
+      "definition": "Binding internal rules that govern decisions, such as pricing, discount authority and communication limits.",
+      "include": [
+        "pricing and discount policies",
+        "rules on what may be said to customers"
+      ],
+      "exclude": [
+        "practical how-to guidance",
+        "product descriptions"
+      ]
+    },
+    {
+      "label": "Bulletin or Notice",
+      "definition": "A dated notice about a specific issue, change or correction.",
+      "include": [
+        "service bulletins",
+        "notices about software or document changes"
+      ],
+      "exclude": [
+        "standing procedures",
+        "general product documentation"
+      ]
+    },
+    {
+      "label": "Contact or Reporting Channel",
+      "definition": "Information that mainly tells someone how and where to report, ask or get help.",
+      "include": [
+        "product problem reporting pages",
+        "support contact information"
+      ],
+      "exclude": [
+        "procedures that merely include a contact",
+        "product descriptions"
+      ]
+    },
+    {
+      "label": "General, Mixed, or Other Function",
+      "definition": "Documents whose purpose is unclear, combines several functions without a dominant one, or falls outside the defined functions.",
+      "include": [
+        "mixed-purpose overview material",
+        "fragments without enough context"
+      ],
+      "exclude": [
+        "documents with a clear dominant function"
+      ]
+    }
+  ],
+  "design_notes": [
+    "Subject and function are independent; classify each document once on both dimensions.",
+    "Choose the dominant subject and function rather than assigning categories for passing mentions.",
+    "Whether a document is public or internal is not a taxonomy category; classify by content.",
+    "Use the instructions-for-use function only for sections of the official instructions for use, not for documents that summarise them.",
+    "Use fallback categories sparingly and only when no defined category is a reasonable fit."
+  ]
+}

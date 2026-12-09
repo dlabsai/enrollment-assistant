@@ -7,8 +7,10 @@ from bs4 import BeautifulSoup, NavigableString, PageElement, Tag
 from markdownify import markdownify  # pyright: ignore[reportUnknownVariableType]
 from rich.logging import RichHandler
 
+from app.packs import get_rag_data_dir
+
 ROOT_DIR = Path(__file__).parent
-DATA_DIR = ROOT_DIR / "data"
+DATA_DIR = get_rag_data_dir()
 _NO_SPACE_BEFORE_CHARS = frozenset(".,;:!?)]}…")
 _NO_SPACE_AFTER_CHARS = frozenset("([{")
 _FORMAT_TAG_NAMES = frozenset({"strong", "b", "em", "i"})
