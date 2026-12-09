@@ -69,6 +69,12 @@ class Settings(BaseSettings):
         return list(dict.fromkeys(values))
 
     PROJECT_NAME: str = "demo-va"
+
+    # Vertical pack under app/packs/ and an optional private directory whose
+    # profile.toml overrides the pack's organisation variables for this deployment.
+    PACK: str = "higher_ed"
+    PACK_OVERLAY_DIR: str = ""
+
     POSTGRES_SERVER: str = ""
     POSTGRES_PORT: int = 5432
     POSTGRES_USER: str = ""

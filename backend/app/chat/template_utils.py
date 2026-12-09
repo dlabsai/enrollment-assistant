@@ -1,11 +1,12 @@
 import asyncio
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from jinja2 import BaseLoader, Environment, FileSystemLoader
 from sqlalchemy import select
 
 from app.core.db import get_session
 from app.models import PromptSetScope, PromptSetTemplate, PromptSetVersion
+from app.packs import get_pack
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -13,6 +14,8 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from app.packs import Profile
 
 
 class InternalTemplateLoader(BaseLoader):
@@ -76,15 +79,27 @@ class DatabaseOverrideLoader(BaseLoader):
         return list(disk_templates | db_templates)
 
 
+def with_profile(environment: Environment, profile: Profile) -> Environment:
+    """Expose organisation variables to the environment's templates as ``profile``."""
+    cast("dict[str, Any]", environment.globals)["profile"] = profile
+    return environment
+
+
 def create_jinja_environment(template_dir: Path, *, is_internal: bool = False) -> Environment:
-    return Environment(loader=InternalTemplateLoader(template_dir, is_internal=is_internal))
+    return with_profile(
+        Environment(loader=InternalTemplateLoader(template_dir, is_internal=is_internal)),
+        get_pack().profile,
+    )
 
 
 def create_jinja_environment_with_db(
     template_dir: Path, db_templates: dict[str, str], *, is_internal: bool = False
 ) -> Environment:
-    return Environment(
-        loader=DatabaseOverrideLoader(template_dir, db_templates, is_internal=is_internal)
+    return with_profile(
+        Environment(
+            loader=DatabaseOverrideLoader(template_dir, db_templates, is_internal=is_internal)
+        ),
+        get_pack().profile,
     )
 
 

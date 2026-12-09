@@ -1,0 +1,55 @@
+# The original university enrollment assistant, expressed as a pack.
+id = "higher_ed"
+name = "Higher education enrollment"
+version = "1"
+
+# The templates stay where they have always been, so existing deployments and the
+# docker-compose template mount keep working. They still contain the institution
+# details as literal text; move those to a profile.toml next to this file when they
+# need to vary per deployment.
+templates_dir = "../../chat/templates"
+
+[tools]
+public = [
+    "retrieve_documents",
+    "find_document_titles",
+    "find_document_chunks",
+    "list_website_pages",
+    "list_website_programs",
+    "list_catalog_programs",
+    "list_catalog_pages",
+    "list_catalog_courses",
+    "list_catalog_courses_for_program",
+    "list_catalog_programs_by_school",
+]
+internal = [
+    "retrieve_documents",
+    "find_document_titles",
+    "find_document_chunks",
+    "list_training_materials_tree",
+    "list_website_pages",
+    "list_website_programs",
+    "list_catalog_programs",
+    "list_catalog_pages",
+    "list_catalog_courses",
+    "list_catalog_courses_for_program",
+    "list_catalog_programs_by_school",
+]
+
+[url_guardrails]
+relative_url_base = "https://demo-university.example.edu"
+ban_blog_urls = true
+public_allowed_urls = [
+    "https://apply.demo-university.example.edu/",
+    "https://demo-university.example.edu/accreditation-and-consumer-information/",
+    "https://catalog.demo-university.example.edu/",
+    "https://studentaid.gov",
+    "https://www.bls.gov/ooh/",
+]
+internal_allowed_urls = [
+    "https://apply.demo-university.example.edu/",
+    "https://demo-university.example.edu/accreditation-and-consumer-information/",
+    "https://catalog.demo-university.example.edu/",
+    "https://studentaid.gov",
+    "https://www.bls.gov/ooh/",
+]
