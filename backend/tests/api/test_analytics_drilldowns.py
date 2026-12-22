@@ -4,7 +4,7 @@ from uuid import uuid4
 from zipfile import ZipFile
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.rbac import (
@@ -62,7 +62,7 @@ async def test_volume_drilldowns_reproduce_buckets_and_keep_review_scope(
         chat = Conversation(
             title=name,
             user=False,
-            project="postuni",
+            project="demo",
             user_id=reviewer.id if name == "developer" else owner.id,
             is_public=(platform != "public")
             if name == "other platform"

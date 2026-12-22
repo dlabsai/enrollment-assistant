@@ -9,9 +9,16 @@ from typing import Any, Literal
 from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.chat.sensitive_input_allowlist import clear_sensitive_input_allowlist_cache
 from app.chat.url_guardrails import clear_guardrail_url_registry_cache
 from app.evals.storage import eval_report_session
-from app.models import Document, DocumentContentChunk, GuardrailUrlRegistry, RagDocumentExclusion
+from app.models import (
+    Document,
+    DocumentContentChunk,
+    GuardrailUrlRegistry,
+    RagDocumentExclusion,
+    SensitiveInputAllowlistRegistry,
+)
 
 _COPY_BATCH_SIZE = 250
 _VECTOR_INDEX_DEFINITIONS: tuple[tuple[str, str], ...] = (
@@ -33,7 +40,7 @@ _COPY_STEPS: tuple[tuple[str, str], ...] = (
     ("prepare_eval_db", "Prepare Eval KB"),
     ("copy_documents", "Copy documents"),
     ("copy_chunks", "Copy chunks"),
-    ("copy_guardrail_registries", "Copy guardrail registries"),
+    ("copy_registries", "Copy registries"),
     ("copy_document_exclusions", "Copy document exclusions"),
     ("rebuild_vector_indexes", "Rebuild vector indexes"),
     ("commit", "Commit Eval KB sync"),
@@ -44,7 +51,8 @@ _COPY_STEPS: tuple[tuple[str, str], ...] = (
 class EvalRagCopyResult:
     documents: int
     chunks: int
-    guardrail_registries: int
+    url_guardrail_registries: int
+    sensitive_input_registries: int
     document_exclusions: int
 
 
@@ -99,7 +107,13 @@ async def _emit_log(log_callback: EvalRagCopyLogCallback | None, message: str) -
 
 
 async def _copy_model_rows[
-    TModel: (Document, DocumentContentChunk, GuardrailUrlRegistry, RagDocumentExclusion)
+    TModel: (
+        Document,
+        DocumentContentChunk,
+        GuardrailUrlRegistry,
+        SensitiveInputAllowlistRegistry,
+        RagDocumentExclusion,
+    )
 ](
     source_session: AsyncSession,
     destination_session: AsyncSession,
@@ -145,6 +159,31 @@ async def _copy_model_rows[
         await _emit_log(log_callback, f"Copied 0/0 {row_label(total)}.")
 
     return copied
+
+
+async def _copy_registry_rows(
+    source_session: AsyncSession,
+    destination_session: AsyncSession,
+    *,
+    log_callback: EvalRagCopyLogCallback | None = None,
+) -> tuple[int, int]:
+    url_guardrail_registries = await _copy_model_rows(
+        source_session,
+        destination_session,
+        GuardrailUrlRegistry,
+        log_callback=log_callback,
+        row_label_singular="URL guardrail registry",
+        row_label_plural="URL guardrail registries",
+    )
+    sensitive_input_registries = await _copy_model_rows(
+        source_session,
+        destination_session,
+        SensitiveInputAllowlistRegistry,
+        log_callback=log_callback,
+        row_label_singular="sensitive-input registry",
+        row_label_plural="sensitive-input registries",
+    )
+    return url_guardrail_registries, sensitive_input_registries
 
 
 async def _drop_vector_indexes(session: AsyncSession) -> None:
@@ -213,15 +252,10 @@ async def copy_runtime_rag_to_eval_db(
                     row_label_plural="chunks",
                 ),
             )
-            guardrail_registries = await run_step(
-                "copy_guardrail_registries",
-                lambda: _copy_model_rows(
-                    source_session,
-                    destination_session,
-                    GuardrailUrlRegistry,
-                    log_callback=log_callback,
-                    row_label_singular="guardrail registry",
-                    row_label_plural="guardrail registries",
+            url_guardrail_registries, sensitive_input_registries = await run_step(
+                "copy_registries",
+                lambda: _copy_registry_rows(
+                    source_session, destination_session, log_callback=log_callback
                 ),
             )
             document_exclusions = await run_step(
@@ -241,6 +275,7 @@ async def copy_runtime_rag_to_eval_db(
             )
             await run_step("commit", destination_session.commit)
             clear_guardrail_url_registry_cache()
+            clear_sensitive_input_allowlist_cache()
         except BaseException:
             await destination_session.rollback()
             raise
@@ -248,7 +283,8 @@ async def copy_runtime_rag_to_eval_db(
     return EvalRagCopyResult(
         documents=documents,
         chunks=chunks,
-        guardrail_registries=guardrail_registries,
+        url_guardrail_registries=url_guardrail_registries,
+        sensitive_input_registries=sensitive_input_registries,
         document_exclusions=document_exclusions,
     )
 
@@ -258,7 +294,8 @@ async def _prepare_destination_eval_rag_db(destination_session: AsyncSession) ->
     await destination_session.execute(
         text(
             "TRUNCATE rag_document_exclusion, guardrail_url_registry, "
-            "document_content_chunk, document RESTART IDENTITY CASCADE"
+            "sensitive_input_allowlist_registry, document_content_chunk, document "
+            "RESTART IDENTITY CASCADE"
         )
     )
     await destination_session.flush()

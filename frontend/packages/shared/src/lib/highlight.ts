@@ -1,7 +1,10 @@
 const escapeRegExp = (value: string): string =>
     value.replaceAll(/[$()*+.?[\\\]^{|}]/gu, String.raw`\$&`);
 
-const getHighlightRegex = (query: string, phrase = false): RegExp | undefined => {
+const getHighlightRegex = (
+    query: string,
+    phrase = false,
+): RegExp | undefined => {
     const trimmed = query.trim();
     const terms = phrase ? [trimmed] : trimmed.split(/\s+/u).filter(Boolean);
     if (terms.length === 0 || terms[0] === "") {

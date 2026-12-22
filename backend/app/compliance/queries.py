@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from fastapi import HTTPException
 from sqlalchemy import and_, func, literal, or_, select
@@ -58,9 +58,9 @@ async def current_instructions(session: AsyncSession) -> ComplianceInstructionsV
     )
 
 
-type ScreeningRow = tuple[
+type ScreeningStatement = Select[
     ComplianceScreening,
-    str,
+    str | None,
     int | None,
     int | None,
     int | None,
@@ -72,13 +72,13 @@ type ScreeningRow = tuple[
     int | None,
     int | None,
 ]
-type FlagRow = tuple[ComplianceItem, ComplianceFinding, str | None, UUID, UUID, datetime]
-type FailureRow = tuple[UUID | None, str | None, str | None, int]
+type FlagStatement = Select[ComplianceItem, ComplianceFinding, str | None, UUID, UUID, datetime]
+type FailureStatement = Select[UUID | None, str | None, str | None, int]
 
 
 def screening_rows(
     user: User, permissions: Mapping[PermissionKey, bool], screening_id: UUID | None = None
-) -> Select[ScreeningRow]:
+) -> ScreeningStatement:
     eligible = visible_items(user, permissions)
     if screening_id is not None:
         eligible = eligible.where(ComplianceItem.screening_id == screening_id)
@@ -137,7 +137,8 @@ def screening_rows(
         .subquery()
     )
     author = aliased(User)
-    return (
+    return cast(
+        ScreeningStatement,
         select(
             ComplianceScreening,
             author.name,
@@ -165,13 +166,11 @@ def screening_rows(
                     ComplianceScreening.admission_error_code.is_not(None),
                 ),
             )
-        )
+        ),
     )
 
 
-async def summaries(
-    session: AsyncSession, statement: Select[ScreeningRow]
-) -> list[ScreeningSummary]:
+async def summaries(session: AsyncSession, statement: ScreeningStatement) -> list[ScreeningSummary]:
     return [
         ScreeningSummary(
             id=screening.id,
@@ -225,7 +224,7 @@ async def require_screening(
 
 def failure_rows(
     user: User, permissions: Mapping[PermissionKey, bool], screening_id: UUID
-) -> Select[FailureRow]:
+) -> FailureStatement:
     return (
         visible_items(user, permissions)
         .where(
@@ -244,7 +243,7 @@ def failure_rows(
 
 
 async def failure_summaries(
-    session: AsyncSession, statement: Select[FailureRow], *, retry_supported: bool
+    session: AsyncSession, statement: FailureStatement, *, retry_supported: bool
 ) -> list[ScreeningFailure]:
     failures: list[ScreeningFailure] = []
     for chat_id, title, code, messages in (await session.execute(statement)).all():
@@ -268,8 +267,9 @@ async def failure_summaries(
 
 def flag_rows(
     user: User, permissions: Mapping[PermissionKey, bool], screening_id: UUID
-) -> Select[FlagRow]:
-    return (
+) -> FlagStatement:
+    return cast(
+        FlagStatement,
         visible_items(user, permissions)
         .where(ComplianceItem.screening_id == screening_id)
         .join(ComplianceFinding, ComplianceFinding.item_id == ComplianceItem.id)
@@ -280,11 +280,11 @@ def flag_rows(
             Message.id,
             Message.conversation_id,
             Message.created_at,
-        )
+        ),
     )
 
 
-async def flag_summaries(session: AsyncSession, statement: Select[FlagRow]) -> list[FlagSummary]:
+async def flag_summaries(session: AsyncSession, statement: FlagStatement) -> list[FlagSummary]:
     return [
         FlagSummary(
             id=finding.id,

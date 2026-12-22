@@ -14,7 +14,12 @@ import {
     TERMS_URL,
     UNIVERSITY_NAME,
 } from "@va/shared/config";
-import { type ChangeEvent, type JSX, type SyntheticEvent, useState } from "react";
+import {
+    type ChangeEvent,
+    type JSX,
+    type SyntheticEvent,
+    useState,
+} from "react";
 
 import { submitConsentData } from "../lib/consent-api";
 import { getChatId, setConsentData } from "../lib/storage";
@@ -56,7 +61,8 @@ const formatPhoneNumber = (value: string): string => {
     return `(${numbers.slice(0, 3)}) ${numbers.slice(3, 6)}-${numbers.slice(6, 10)}`;
 };
 
-const formatZipCode = (value: string): string => value.replaceAll(/\D/gu, "").slice(0, 5);
+const formatZipCode = (value: string): string =>
+    value.replaceAll(/\D/gu, "").slice(0, 5);
 
 const validate = (values: ConsentFormValues): ConsentFormErrors => {
     const errors: ConsentFormErrors = {};
@@ -66,7 +72,9 @@ const validate = (values: ConsentFormValues): ConsentFormErrors => {
     if (values.lastName.trim().length < 2) {
         errors.lastName = "Last name must be at least 2 characters";
     }
-    if (!/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/iu.test(values.email.trim())) {
+    if (
+        !/^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/iu.test(values.email.trim())
+    ) {
         errors.email = "Please enter a valid email";
     }
     if (values.phone.length !== 10) {
@@ -78,7 +86,11 @@ const validate = (values: ConsentFormValues): ConsentFormErrors => {
     return errors;
 };
 
-const FieldError = ({ message }: { message: string | undefined }): JSX.Element | null => {
+const FieldError = ({
+    message,
+}: {
+    message: string | undefined;
+}): JSX.Element | null => {
     if (message === undefined) {
         return null;
     }
@@ -94,13 +106,18 @@ export const ConsentBanner = ({
     const [submitError, setSubmitError] = useState<string | undefined>();
     const [isSubmitting, setIsSubmitting] = useState(false);
 
-    const updateValue = (field: keyof ConsentFormValues, value: string): void => {
+    const updateValue = (
+        field: keyof ConsentFormValues,
+        value: string,
+    ): void => {
         setValues((current) => ({ ...current, [field]: value }));
         setErrors((current) => ({ ...current, [field]: undefined }));
         setSubmitError(undefined);
     };
 
-    const handleSubmit = async (event: SyntheticEvent<HTMLFormElement>): Promise<void> => {
+    const handleSubmit = async (
+        event: SyntheticEvent<HTMLFormElement>,
+    ): Promise<void> => {
         event.preventDefault();
 
         const nextErrors = validate(values);
@@ -128,7 +145,9 @@ export const ConsentBanner = ({
             return;
         }
 
-        setSubmitError(result.error ?? "Failed to submit consent. Please try again.");
+        setSubmitError(
+            result.error ?? "Failed to submit consent. Please try again.",
+        );
     };
 
     return (
@@ -142,7 +161,9 @@ export const ConsentBanner = ({
                         <Input
                             aria-invalid={errors.firstName !== undefined}
                             autoComplete="given-name"
-                            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                            onChange={(
+                                event: ChangeEvent<HTMLInputElement>,
+                            ) => {
                                 updateValue("firstName", event.target.value);
                             }}
                             placeholder="First name"
@@ -154,7 +175,9 @@ export const ConsentBanner = ({
                         <Input
                             aria-invalid={errors.lastName !== undefined}
                             autoComplete="family-name"
-                            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                            onChange={(
+                                event: ChangeEvent<HTMLInputElement>,
+                            ) => {
                                 updateValue("lastName", event.target.value);
                             }}
                             placeholder="Last name"
@@ -166,7 +189,9 @@ export const ConsentBanner = ({
                         <Input
                             aria-invalid={errors.email !== undefined}
                             autoComplete="email"
-                            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                            onChange={(
+                                event: ChangeEvent<HTMLInputElement>,
+                            ) => {
                                 updateValue("email", event.target.value);
                             }}
                             placeholder="Email"
@@ -180,10 +205,14 @@ export const ConsentBanner = ({
                             aria-invalid={errors.phone !== undefined}
                             autoComplete="tel"
                             inputMode="tel"
-                            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                            onChange={(
+                                event: ChangeEvent<HTMLInputElement>,
+                            ) => {
                                 updateValue(
                                     "phone",
-                                    event.target.value.replaceAll(/\D/gu, "").slice(0, 10),
+                                    event.target.value
+                                        .replaceAll(/\D/gu, "")
+                                        .slice(0, 10),
                                 );
                             }}
                             placeholder="Phone"
@@ -197,8 +226,13 @@ export const ConsentBanner = ({
                             aria-invalid={errors.zip !== undefined}
                             autoComplete="postal-code"
                             inputMode="numeric"
-                            onChange={(event: ChangeEvent<HTMLInputElement>) => {
-                                updateValue("zip", formatZipCode(event.target.value));
+                            onChange={(
+                                event: ChangeEvent<HTMLInputElement>,
+                            ) => {
+                                updateValue(
+                                    "zip",
+                                    formatZipCode(event.target.value),
+                                );
                             }}
                             placeholder="Zip"
                             type="text"
@@ -207,8 +241,9 @@ export const ConsentBanner = ({
                         <FieldError message={errors.zip} />
                     </div>
                     <p className="text-muted-foreground text-xs leading-relaxed">
-                        I consent to the recording of my interaction with this AI Enrollment
-                        Assistant and agree to {UNIVERSITY_NAME}&apos;s{" "}
+                        I consent to the recording of my interaction with this
+                        AI Enrollment Assistant and agree to {UNIVERSITY_NAME}
+                        &apos;s{" "}
                         <a
                             className="hover:text-foreground underline"
                             href={PRIVACY_POLICY_URL}
@@ -244,12 +279,16 @@ export const ConsentBanner = ({
                         >
                             AI Enrollment Assistant Terms and Conditions
                         </a>
-                        . By starting the enrollment assistant, I agree to receive email, SMS and
-                        text communications, and phone calls and voicemails from {UNIVERSITY_NAME}
-                        at the contact information provided to {UNIVERSITY_NAME}.
+                        . By starting the enrollment assistant, I agree to
+                        receive email, SMS and text communications, and phone
+                        calls and voicemails from {UNIVERSITY_NAME}
+                        at the contact information provided to {UNIVERSITY_NAME}
+                        .
                     </p>
                     {submitError !== undefined && (
-                        <p className="text-destructive text-xs">{submitError}</p>
+                        <p className="text-destructive text-xs">
+                            {submitError}
+                        </p>
                     )}
                 </CardContent>
                 <CardFooter className="mt-4 justify-end gap-2">

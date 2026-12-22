@@ -2,6 +2,7 @@ import { Badge } from "@va/shared/components/ui/badge";
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
@@ -152,10 +153,7 @@ export const ChatItem = memo(
                                     }}
                                     showOnHover
                                 >
-                                    <MoreVertical
-                                        className="size-4"
-                                        key={resolvedTheme}
-                                    />
+                                    <MoreVertical key={resolvedTheme} />
                                     <span className="sr-only">More</span>
                                 </SidebarMenuAction>
                             }
@@ -168,22 +166,28 @@ export const ChatItem = memo(
                             }}
                             side={isMobile ? "bottom" : "right"}
                         >
-                            <DropdownMenuItem onClick={handleRename}>
-                                <Pencil className="size-3" />
-                                Rename
-                            </DropdownMenuItem>
-                            <DropdownMenuItem onClick={handleRegenerateTitle}>
-                                <RefreshCw className="size-3" />
-                                Regenerate title
-                            </DropdownMenuItem>
+                            <DropdownMenuGroup>
+                                <DropdownMenuItem onClick={handleRename}>
+                                    <Pencil />
+                                    Rename
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    onClick={handleRegenerateTitle}
+                                >
+                                    <RefreshCw />
+                                    Regenerate title
+                                </DropdownMenuItem>
+                            </DropdownMenuGroup>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                onClick={handleDelete}
-                                variant="destructive"
-                            >
-                                <Trash2 className="size-3" />
-                                Delete
-                            </DropdownMenuItem>
+                            <DropdownMenuGroup>
+                                <DropdownMenuItem
+                                    onClick={handleDelete}
+                                    variant="destructive"
+                                >
+                                    <Trash2 />
+                                    Delete
+                                </DropdownMenuItem>
+                            </DropdownMenuGroup>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}

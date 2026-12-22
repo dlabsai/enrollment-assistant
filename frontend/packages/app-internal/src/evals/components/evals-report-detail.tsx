@@ -13,6 +13,7 @@ import { Label } from "@va/shared/components/ui/label";
 import {
     Select,
     SelectContent,
+    SelectGroup,
     SelectItem,
     SelectTrigger,
     SelectValue,
@@ -85,7 +86,66 @@ interface EvalsReportDetailProps {
     report: EvalReportDetail;
 }
 
+interface SelectOption<TValue extends string> {
+    label: string;
+    value: TValue;
+}
+
+interface ReportFilterSelectProps<TValue extends string> {
+    onValueChange: (value: TValue) => void;
+    options: SelectOption<TValue>[];
+    value: TValue;
+}
+
 const ALL_ASSERTIONS_FILTER = "all";
+const RUN_STATUS_OPTIONS: SelectOption<RunStatusFilter>[] = [
+    { label: "All runs", value: "all" },
+    { label: "Failed runs", value: "failed" },
+    { label: "Passed runs", value: "passed" },
+    { label: "Runtime errors", value: "runtime_error" },
+];
+const CASE_PASS_RATE_OPTIONS: SelectOption<CasePassRateFilter>[] = [
+    { label: "All cases", value: "all" },
+    { label: "Below threshold", value: "below_threshold" },
+    { label: "Partial pass", value: "partial" },
+    { label: "0% pass", value: "zero" },
+    { label: "100% pass", value: "perfect" },
+];
+
+const ReportFilterSelect = <TValue extends string>({
+    onValueChange,
+    options,
+    value,
+}: ReportFilterSelectProps<TValue>): JSX.Element => (
+    <Select
+        items={options}
+        onValueChange={(nextValue) => {
+            if (nextValue !== null) {
+                onValueChange(nextValue);
+            }
+        }}
+        value={value}
+    >
+        <SelectTrigger>
+            <SelectValue>
+                {options.find((option) => option.value === value)?.label ??
+                    value}
+            </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+            <SelectGroup>
+                {options.map((option) => (
+                    <SelectItem
+                        key={option.value}
+                        value={option.value}
+                    >
+                        {option.label}
+                    </SelectItem>
+                ))}
+            </SelectGroup>
+        </SelectContent>
+    </Select>
+);
 
 const JsonBlock = ({ value }: { value: unknown }): JSX.Element => (
     <pre className="bg-muted/40 max-h-72 overflow-auto rounded-md border p-3 text-xs whitespace-pre-wrap">
@@ -98,8 +158,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const formatFieldLabel = (value: string): string =>
     value
-        .replaceAll("_", " ")
-        .replaceAll("-", " ")
+        .replaceAll(/[_-]/gu, " ")
         .replaceAll(/\b\w/gu, (char) => char.toUpperCase());
 
 const FieldValue = ({ value }: { value: unknown }): JSX.Element => {
@@ -239,7 +298,7 @@ const extractResponseOutput = (output: unknown): unknown => {
         return output;
     }
     for (const key of ["chatbot_response", "response"]) {
-        if (key in output) {
+        if (Object.hasOwn(output, key)) {
             return output[key];
         }
     }
@@ -676,9 +735,10 @@ export const EvalsReportDetail = memo(
                 })),
             [report.cases],
         );
-        const assertionNames = useMemo(
-            () =>
-                [
+        const assertionFilterOptions = useMemo<SelectOption<string>[]>(
+            () => [
+                { label: "Any assertion", value: ALL_ASSERTIONS_FILTER },
+                ...[
                     ...new Set(
                         report.cases.flatMap((caseResult) =>
                             caseResult.runs.flatMap((run) =>
@@ -686,12 +746,19 @@ export const EvalsReportDetail = memo(
                             ),
                         ),
                     ),
-                ].toSorted((left, right) => left.localeCompare(right)),
+                ]
+                    .toSorted((left, right) => left.localeCompare(right))
+                    .map((assertionName) => ({
+                        label: assertionName,
+                        value: assertionName,
+                    })),
+            ],
             [report.cases],
         );
-        const guardrailRetryValues = useMemo(
-            () =>
-                [
+        const guardrailRetryOptions = useMemo<SelectOption<string>[]>(
+            () => [
+                { label: "Any retry count", value: "all" },
+                ...[
                     ...new Set(
                         report.cases.flatMap((caseResult) =>
                             caseResult.runs.flatMap((run) => {
@@ -700,7 +767,13 @@ export const EvalsReportDetail = memo(
                             }),
                         ),
                     ),
-                ].toSorted((left, right) => left - right),
+                ]
+                    .toSorted((left, right) => left - right)
+                    .map((retries) => ({
+                        label: `${retries} ${retries === 1 ? "retry" : "retries"}`,
+                        value: String(retries),
+                    })),
+            ],
             [report.cases],
         );
         const testCaseIdOptions = useMemo(
@@ -1206,125 +1279,35 @@ export const EvalsReportDetail = memo(
                             </div>
                             <div className="flex flex-col gap-2">
                                 <Label>Run status</Label>
-                                <Select
-                                    onValueChange={(value) => {
-                                        if (value !== null) {
-                                            setRunStatusFilter(value);
-                                        }
-                                    }}
+                                <ReportFilterSelect
+                                    onValueChange={setRunStatusFilter}
+                                    options={RUN_STATUS_OPTIONS}
                                     value={runStatusFilter}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">
-                                            All runs
-                                        </SelectItem>
-                                        <SelectItem value="failed">
-                                            Failed runs
-                                        </SelectItem>
-                                        <SelectItem value="passed">
-                                            Passed runs
-                                        </SelectItem>
-                                        <SelectItem value="runtime_error">
-                                            Runtime errors
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <Label>Failed assertion</Label>
-                                <Select
-                                    onValueChange={(value) => {
-                                        if (value !== null) {
-                                            setAssertionFilter(value);
-                                        }
-                                    }}
+                                <ReportFilterSelect
+                                    onValueChange={setAssertionFilter}
+                                    options={assertionFilterOptions}
                                     value={assertionFilter}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem
-                                            value={ALL_ASSERTIONS_FILTER}
-                                        >
-                                            Any assertion
-                                        </SelectItem>
-                                        {assertionNames.map((assertionName) => (
-                                            <SelectItem
-                                                key={assertionName}
-                                                value={assertionName}
-                                            >
-                                                {assertionName}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <Label>Case pass rate</Label>
-                                <Select
-                                    onValueChange={(value) => {
-                                        if (value !== null) {
-                                            setCasePassRateFilter(value);
-                                        }
-                                    }}
+                                <ReportFilterSelect
+                                    onValueChange={setCasePassRateFilter}
+                                    options={CASE_PASS_RATE_OPTIONS}
                                     value={casePassRateFilter}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">
-                                            All cases
-                                        </SelectItem>
-                                        <SelectItem value="below_threshold">
-                                            Below threshold
-                                        </SelectItem>
-                                        <SelectItem value="partial">
-                                            Partial pass
-                                        </SelectItem>
-                                        <SelectItem value="zero">
-                                            0% pass
-                                        </SelectItem>
-                                        <SelectItem value="perfect">
-                                            100% pass
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
+                                />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <Label>Guardrail retries</Label>
-                                <Select
-                                    onValueChange={(value) => {
-                                        if (value !== null) {
-                                            setGuardrailRetriesFilter(value);
-                                        }
-                                    }}
+                                <ReportFilterSelect
+                                    onValueChange={setGuardrailRetriesFilter}
+                                    options={guardrailRetryOptions}
                                     value={guardrailRetriesFilter}
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="all">
-                                            Any retry count
-                                        </SelectItem>
-                                        {guardrailRetryValues.map((retries) => (
-                                            <SelectItem
-                                                key={retries}
-                                                value={String(retries)}
-                                            >
-                                                {retries}{" "}
-                                                {retries === 1
-                                                    ? "retry"
-                                                    : "retries"}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                />
                             </div>
                         </div>
                     </CardContent>

@@ -1,17 +1,22 @@
 import {
-    type CellContext,
     type ColumnDef,
+    columnVisibilityFeature,
+    type ColumnVisibilityState,
+    createPaginatedRowModel,
+    createSortedRowModel,
     flexRender,
-    getCoreRowModel,
-    getPaginationRowModel,
-    getSortedRowModel,
+    metaHelper,
     type OnChangeFn,
     type PaginationState,
+    type ReactTable,
     type RowData,
+    rowPaginationFeature,
+    rowSortingFeature,
+    sortFn_alphanumeric,
+    sortFn_text,
     type SortingState,
-    type Table as TableType,
-    useReactTable,
-    type VisibilityState,
+    tableFeatures,
+    useTable,
 } from "@tanstack/react-table";
 import { Button } from "@va/shared/components/ui/button";
 import {
@@ -46,19 +51,33 @@ import { createElement, type JSX } from "react";
 import { formatLocaleNumber } from "../lib/number-format";
 import { DATA_TABLE_PAGE_SIZE_OPTIONS } from "./data-table-constants";
 
-type ColumnSkeleton<TData, TValue> =
-    | JSX.Element
-    | ((context: CellContext<TData, TValue>) => JSX.Element);
-
-declare module "@tanstack/react-table" {
-    interface ColumnMeta<TData extends RowData, TValue> {
-        skeleton?: ColumnSkeleton<TData, TValue>;
-    }
+interface DataTableColumnMeta {
+    skeleton?: JSX.Element;
 }
 
-interface DataTablePaginationProps<TData> {
+const DATA_TABLE_FEATURES = tableFeatures({
+    columnMeta: metaHelper<DataTableColumnMeta>(),
+    columnVisibilityFeature,
+    paginatedRowModel: createPaginatedRowModel(),
+    rowPaginationFeature,
+    rowSortingFeature,
+    sortedRowModel: createSortedRowModel(),
+    sortFns: {
+        alphanumeric: sortFn_alphanumeric,
+        text: sortFn_text,
+    },
+});
+
+type DataTableFeatures = typeof DATA_TABLE_FEATURES;
+
+export type DataTableColumnDef<TData extends RowData> = ColumnDef<
+    DataTableFeatures,
+    TData
+>;
+
+interface DataTablePaginationProps<TData extends RowData> {
     rowCount: number;
-    table: TableType<TData>;
+    table: ReactTable<DataTableFeatures, TData>;
 }
 
 const formatPaginationRange = ({
@@ -83,11 +102,11 @@ const formatPaginationRange = ({
     return `${formatLocaleNumber(firstRow)}-${formatLocaleNumber(lastRow)} of ${formatLocaleNumber(safeRowCount)}`;
 };
 
-const DataTablePagination = <TData,>({
+const DataTablePagination = <TData extends RowData>({
     rowCount,
     table,
 }: DataTablePaginationProps<TData>): JSX.Element => {
-    const { pageIndex, pageSize } = table.getState().pagination;
+    const { pageIndex, pageSize } = table.state.pagination;
 
     return (
         <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
@@ -99,7 +118,7 @@ const DataTablePagination = <TData,>({
                     onValueChange={(value) => {
                         table.setPageSize(Number(value));
                     }}
-                    value={String(table.getState().pagination.pageSize)}
+                    value={String(pageSize)}
                 >
                     <SelectTrigger
                         aria-label="Rows per page"
@@ -126,12 +145,12 @@ const DataTablePagination = <TData,>({
                         className="h-8 w-8 p-0"
                         disabled={!table.getCanPreviousPage()}
                         onClick={() => {
-                            table.setPageIndex(0);
+                            table.firstPage();
                         }}
                         size="icon-sm"
                         variant="outline"
                     >
-                        <ChevronsLeft className="size-4" />
+                        <ChevronsLeft />
                     </Button>
                     <Button
                         aria-label="Previous page"
@@ -143,7 +162,7 @@ const DataTablePagination = <TData,>({
                         size="icon-sm"
                         variant="outline"
                     >
-                        <ChevronLeft className="size-4" />
+                        <ChevronLeft />
                     </Button>
                     <Button
                         aria-label="Next page"
@@ -155,19 +174,19 @@ const DataTablePagination = <TData,>({
                         size="icon-sm"
                         variant="outline"
                     >
-                        <ChevronRight className="size-4" />
+                        <ChevronRight />
                     </Button>
                     <Button
                         aria-label="Last page"
                         className="h-8 w-8 p-0"
                         disabled={!table.getCanNextPage()}
                         onClick={() => {
-                            table.setPageIndex(table.getPageCount() - 1);
+                            table.lastPage();
                         }}
                         size="icon-sm"
                         variant="outline"
                     >
-                        <ChevronsRight className="size-4" />
+                        <ChevronsRight />
                     </Button>
                 </div>
             </div>
@@ -175,8 +194,8 @@ const DataTablePagination = <TData,>({
     );
 };
 
-interface DataTableProps<TData, TValue> {
-    columns: ColumnDef<TData, TValue>[];
+interface DataTableProps<TData extends RowData> {
+    columns: DataTableColumnDef<TData>[];
     data: TData[];
     sorting?: SortingState;
     onSortingChange?: OnChangeFn<SortingState>;
@@ -198,12 +217,12 @@ interface DataTableProps<TData, TValue> {
     isRowSelected?: (row: TData) => boolean;
     getRowId?: (row: TData) => string;
     getRowActionLabel?: (row: TData) => string;
-    columnVisibility?: VisibilityState;
+    columnVisibility?: ColumnVisibilityState;
 }
 
 const EMPTY_SORTING: SortingState = [];
 
-export const DataTable = <TData, TValue>({
+export const DataTable = <TData extends RowData>({
     columns,
     data,
     sorting = EMPTY_SORTING,
@@ -227,15 +246,12 @@ export const DataTable = <TData, TValue>({
     getRowId,
     getRowActionLabel,
     columnVisibility,
-}: DataTableProps<TData, TValue>): JSX.Element => {
-    // eslint-disable-next-line react-hooks/incompatible-library
-    const table = useReactTable({
+}: DataTableProps<TData>): JSX.Element => {
+    const table = useTable({
+        features: DATA_TABLE_FEATURES,
         data,
         columns,
         getRowId,
-        getCoreRowModel: getCoreRowModel(),
-        getPaginationRowModel: getPaginationRowModel(),
-        getSortedRowModel: getSortedRowModel(),
         onSortingChange,
         onPaginationChange,
         manualPagination,
@@ -274,14 +290,8 @@ export const DataTable = <TData, TValue>({
                     key={row.id}
                 >
                     {row.getVisibleCells().map((cell) => {
-                        const skeleton =
-                            cell.column.columnDef.meta?.skeleton;
-                        const skeletonContent =
-                            typeof skeleton === "function"
-                                ? skeleton(cell.getContext())
-                                : (skeleton ?? (
-                                      <Skeleton className="h-5 w-full" />
-                                  ));
+                        const skeletonContent = cell.column.columnDef.meta
+                            ?.skeleton ?? <Skeleton className="h-5 w-full" />;
                         return (
                             <TableCell
                                 className={cellClassName}
@@ -319,12 +329,8 @@ export const DataTable = <TData, TValue>({
                                     className={cellClassName}
                                     key={column.id}
                                 >
-                                    {typeof skeleton === "function" ? (
+                                    {skeleton ?? (
                                         <Skeleton className="h-5 w-full" />
-                                    ) : (
-                                        (skeleton ?? (
-                                            <Skeleton className="h-5 w-full" />
-                                        ))
                                     )}
                                 </TableCell>
                             );
@@ -335,8 +341,7 @@ export const DataTable = <TData, TValue>({
         }
     } else if (rows.length > 0) {
         bodyContent = rows.map((row) => {
-            const selected =
-                isRowSelected?.(row.original) ?? row.getIsSelected();
+            const selected = isRowSelected?.(row.original) ?? false;
             const clickable =
                 onRowClick !== undefined &&
                 (canRowClick?.(row.original) ?? true);

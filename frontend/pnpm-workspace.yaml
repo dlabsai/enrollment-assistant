@@ -1,7 +1,16 @@
+allowBuilds:
+    esbuild: true
+    msw: false
+    unrs-resolver: false
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
-  - typescript-eslint
-  - "@typescript-eslint/*"
+    - typescript-eslint
+    - "@typescript-eslint/*"
 
 packages:
-  - "packages/*"
+    - "packages/*"
+permissions:
+    "@tanstack/react-router":
+        skills: false
+    "@tanstack/react-table":
+        skills: false

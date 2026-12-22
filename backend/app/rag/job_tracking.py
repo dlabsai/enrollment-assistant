@@ -23,6 +23,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+ORPHANED_RAG_BUILD_ERROR_MESSAGE = "RAG build worker stopped before completion"
+_NON_TERMINAL_RAG_BUILD_JOB_STATUSES = ("pending", "running", "cancelling")
+
 
 def _duration_ms(started_at: datetime, finished_at: datetime) -> float:
     return max((finished_at - started_at).total_seconds() * 1000, 0.0)
@@ -165,16 +168,79 @@ async def record_rag_build_source_stats(job_id: UUID, stats: RagBuildSourceStats
         await session.commit()
 
 
+async def stale_rag_build_job_candidates_exist(*, started_before: datetime) -> bool:
+    async with get_session() as session:
+        job_id = await session.scalar(
+            select(RagBuildJob.id)
+            .where(
+                RagBuildJob.status.in_(_NON_TERMINAL_RAG_BUILD_JOB_STATUSES),
+                RagBuildJob.started_at <= started_before,
+            )
+            .limit(1)
+        )
+        return job_id is not None
+
+
+async def fail_orphaned_rag_build_jobs(*, started_before: datetime) -> list[UUID]:
+    """Fail old non-terminal jobs while the caller holds the RAG pipeline lock."""
+    async with get_session() as session:
+        jobs = list(
+            (
+                await session.execute(
+                    select(RagBuildJob)
+                    .where(
+                        RagBuildJob.status.in_(_NON_TERMINAL_RAG_BUILD_JOB_STATUSES),
+                        RagBuildJob.started_at <= started_before,
+                    )
+                    .with_for_update()
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if not jobs:
+            return []
+
+        finished_at = current_time_utc()
+        job_ids = [job.id for job in jobs]
+        running_steps = list(
+            (
+                await session.execute(
+                    select(RagBuildJobStep).where(
+                        RagBuildJobStep.job_id.in_(job_ids), RagBuildJobStep.status == "running"
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        for step in running_steps:
+            step.status = "error"
+            step.finished_at = finished_at
+
+        for job in jobs:
+            job.status = "failed"
+            job.finished_at = finished_at
+            job.duration_ms = _duration_ms(job.started_at, finished_at)
+            job.current_step = None
+            job.error_message = ORPHANED_RAG_BUILD_ERROR_MESSAGE
+
+        await session.commit()
+        return job_ids
+
+
 async def finish_rag_build_job(
     job_id: UUID, *, status: str, error_message: str | None = None
 ) -> None:
     async with get_session() as session:
-        job = await session.scalar(select(RagBuildJob).where(RagBuildJob.id == job_id))
+        job = await session.scalar(
+            select(RagBuildJob).where(RagBuildJob.id == job_id).with_for_update()
+        )
         if job is None:
             logger.warning("Skipping RAG build finish update for missing job %s", job_id)
             return
 
-        if job.status not in {"pending", "running", "cancelling"}:
+        if job.status not in _NON_TERMINAL_RAG_BUILD_JOB_STATUSES:
             logger.warning(
                 "Skipping RAG build finish update for terminal job %s with status %s",
                 job_id,
@@ -200,6 +266,7 @@ async def request_active_manual_rag_build_cancellation() -> UUID | None:
             )
             .order_by(desc(RagBuildJob.started_at), desc(RagBuildJob.id))
             .limit(1)
+            .with_for_update()
         )
         if job is None:
             return None

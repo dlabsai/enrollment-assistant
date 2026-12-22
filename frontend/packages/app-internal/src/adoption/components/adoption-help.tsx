@@ -9,7 +9,7 @@ export const AdoptionHelp = (): JSX.Element => {
         <>
             <HelpButton
                 iconOnly
-                label="About user analytics"
+                label="About Users"
                 onClick={() => {
                     setOpen(true);
                 }}
@@ -17,11 +17,11 @@ export const AdoptionHelp = (): JSX.Element => {
             <HelpDialog
                 onOpenChange={setOpen}
                 open={open}
-                title="Understanding user analytics"
+                title="Understanding Users"
             >
                 <div className="flex flex-col gap-4 text-sm leading-relaxed">
                     <p>
-                        User Analytics shows new account creation and Chat usage
+                        This page shows new account creation and Chat usage
                         during the selected range.
                     </p>
                     <div>
@@ -37,21 +37,10 @@ export const AdoptionHelp = (): JSX.Element => {
                     </div>
                     <p>
                         Adoption metrics show how many people use Chat. Each
-                        person is counted once on a day when they send one or
-                        more messages. More messages and more chats on the same
-                        day don&apos;t increase the count.
+                        person is counted once per day or period when they send
+                        one or more messages. More messages and more chats in
+                        the same day or period don&apos;t increase the count.
                     </p>
-                    <div>
-                        <p className="text-foreground font-medium">
-                            Daily active users
-                        </p>
-                        <p className="mt-1">
-                            Daily active users means the number of different
-                            people who sent a message on a given day. The card
-                            shows the count for the last day in the selected
-                            date range.
-                        </p>
-                    </div>
                     <div>
                         <p className="text-foreground font-medium">
                             Monthly active users
@@ -69,9 +58,11 @@ export const AdoptionHelp = (): JSX.Element => {
                             Average daily users
                         </p>
                         <p className="mt-1">
-                            Average daily users means the average daily active
-                            user count for the selected date range. Days when
-                            nobody sent a message are included as zero.
+                            Average daily users splits the selected range into
+                            24-hour periods, counted back from its end, and
+                            averages the number of different people who sent a
+                            message in each period. A leftover shorter than 24
+                            hours at the start is not counted.
                         </p>
                     </div>
                     <div>
@@ -80,9 +71,9 @@ export const AdoptionHelp = (): JSX.Element => {
                         </p>
                         <p className="mt-1">
                             The percentage shows what share of monthly active
-                            users also used Chat on the last day. For example,
-                            25% means one in four monthly active users used Chat
-                            on the last day.
+                            users also used Chat on the last day of the selected
+                            date range. For example, 25% means one in four
+                            monthly active users used Chat on that day.
                         </p>
                     </div>
                     <div>
@@ -93,7 +84,7 @@ export const AdoptionHelp = (): JSX.Element => {
                             <li>
                                 Dates use the app time zone. It defaults to
                                 browser time; developers can select Eastern Time
-                                in the sidebar Settings menu.
+                                in the sidebar account menu.
                             </li>
                             <li>
                                 The date filter sets the period shown on the

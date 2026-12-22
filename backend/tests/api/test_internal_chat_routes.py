@@ -12,8 +12,9 @@ from uuid import UUID, uuid4
 from zipfile import ZipFile
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from openpyxl import load_workbook
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api import grounding_agent
@@ -25,6 +26,10 @@ from app.api.routes import messages as message_routes
 from app.api.routes import rag as rag_routes
 from app.chat import internal_summary
 from app.chat.engine import MessageMetadataOut, MessageOut, ModelSettings
+from app.chat.sensitive_input_allowlist import (
+    clear_sensitive_input_allowlist_cache,
+    refresh_sensitive_input_allowlist_registry,
+)
 from app.core.config import settings
 from app.core.rbac import (
     PermissionKey,
@@ -38,21 +43,25 @@ from app.models import (
     AssistantMessageMetadata,
     ChatGenerationAttempt,
     Conversation,
+    Document,
     DocumentType,
     Message,
     MessageFeedback,
     OtelSpan,
     RagBuildJob,
+    SensitiveInputAllowlistRegistry,
     User,
 )
 from app.models import Rating as MessageRating
 from app.rag import job_tracking as rag_job_tracking
+from app.rag.constants import EMBEDDING_VECTOR_DIMENSIONS
 from app.rag.pipeline import RagPipelineProgressSnapshot, RagPipelineStepSnapshot
 from app.utils import current_time_utc
 from tests.api.auth_helpers import authenticate_client
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
+    from typing import Literal
 
 
 async def _create_user(
@@ -131,6 +140,27 @@ async def _create_branch_graph(session: AsyncSession, *, user: User, title: str)
     )
 
 
+async def _delete_sensitive_input_allowlist_registry(session: AsyncSession) -> None:
+    await session.execute(delete(SensitiveInputAllowlistRegistry))
+    await session.flush()
+
+
+@pytest.fixture
+def isolated_sensitive_input_allowlist_cache() -> Generator[None]:
+    clear_sensitive_input_allowlist_cache()
+    yield
+    clear_sensitive_input_allowlist_cache()
+
+
+def _draft_prompt_templates() -> list[dict[str, str]]:
+    return [
+        {"filename": filename, "content": "Draft instructions"}
+        for filename in message_routes.get_template_filenames_for_scope(
+            message_routes.PromptSetScope.ASSISTANT, is_internal=True
+        )
+    ]
+
+
 def _parse_sse_events(payload: str) -> list[tuple[str, dict[str, object]]]:
     events: list[tuple[str, dict[str, object]]] = []
     for raw_event in payload.strip().split("\n\n"):
@@ -149,9 +179,34 @@ def _parse_sse_events(payload: str) -> list[tuple[str, dict[str, object]]]:
 
 
 @pytest.mark.asyncio
+async def test_public_message_is_not_found_while_public_chat_disabled(
+    transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "PUBLIC_CHAT_ENABLED", False)
+    calls: list[str] = []
+
+    async def fake_handle_conversation_turn(*, user_prompt: str, **_: object) -> None:
+        calls.append(user_prompt)
+
+    monkeypatch.setattr(chat_routes, "handle_conversation_turn", fake_handle_conversation_turn)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        response = await client.post(
+            f"{settings.API_STR}/chat/public/message",
+            json={"user_prompt": "Hello from the public site"},
+        )
+
+    assert response.status_code == 404
+    assert calls == []
+
+
+@pytest.mark.asyncio
 async def test_public_message_ignores_staff_access_cookie(
     transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(settings, "PUBLIC_CHAT_ENABLED", True)
     user = await _create_user(
         transactional_session, group_slug=SystemGroupSlug.ADMIN, email_prefix="public-cookie"
     )
@@ -232,6 +287,7 @@ async def test_public_message_ignores_staff_access_cookie(
 async def test_public_message_ignores_authorization_header(
     transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(settings, "PUBLIC_CHAT_ENABLED", True)
     observed_user_ids: list[UUID | None] = []
 
     async def fake_handle_conversation_turn(
@@ -294,6 +350,7 @@ async def test_public_message_ignores_authorization_header(
 async def test_public_message_route_enforces_continuation_contract(
     transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.setattr(settings, "PUBLIC_CHAT_ENABLED", True)
     owner = await _create_user(
         transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="chat-parent-contract"
     )
@@ -693,6 +750,326 @@ async def test_internal_message_stream_returns_expected_events(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("instruction_field", ["draft_prompt_templates", "prompt_set_version_id"])
+async def test_internal_message_stream_rejects_instruction_testing_without_permission(
+    transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch, instruction_field: str
+) -> None:
+    user = await _create_user(
+        transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="instruction-testing"
+    )
+    await transactional_session.commit()
+
+    async def forbidden_model_work(*_: object, **__: object) -> None:
+        raise AssertionError("Rejected instruction testing must not reach model-backed work")
+
+    monkeypatch.setattr(message_routes, "handle_conversation_turn", forbidden_model_work)
+    monkeypatch.setattr(message_routes, "_generate_initial_title", forbidden_model_work)
+    instruction_value = (
+        _draft_prompt_templates() if instruction_field == "draft_prompt_templates" else str(uuid4())
+    )
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        authenticate_client(client, user.id)
+        response = await client.post(
+            "/api/messages/internal/stream",
+            json={"user_prompt": "Hello", instruction_field: instruction_value},
+        )
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Instruction testing is not permitted"}
+    assert (
+        await transactional_session.scalar(
+            select(func.count(Conversation.id)).where(Conversation.user_id == user.id)
+        )
+        == 0
+    )
+
+
+@pytest.mark.asyncio
+async def test_internal_message_stream_redacts_sensitive_values_before_durable_or_llm_work(
+    transactional_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    isolated_sensitive_input_allowlist_cache: None,
+) -> None:
+    user = await _create_user(
+        transactional_session,
+        group_slug=SystemGroupSlug.USER,
+        email_prefix="stream-sensitive-input",
+    )
+    await _delete_sensitive_input_allowlist_registry(transactional_session)
+    generation_attempt_id = uuid4()
+    conversation_count_before = await transactional_session.scalar(
+        select(func.count(Conversation.id)).where(Conversation.user_id == user.id)
+    )
+
+    async def forbidden_model_work(*_: object, **__: object) -> None:
+        raise AssertionError("Sensitive input must not reach model-backed work")
+
+    monkeypatch.setattr(message_routes, "handle_conversation_turn", forbidden_model_work)
+    monkeypatch.setattr(message_routes, "_generate_initial_title", forbidden_model_work)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        authenticate_client(client, user.id)
+        response = await client.post(
+            "/api/messages/internal/stream",
+            json={
+                "generation_attempt_id": str(generation_attempt_id),
+                "user_prompt": (
+                    "Student DU123456; SSN 123-45-6789; ITIN: 912-90-3456; "
+                    "card 4111 1111 1111 1111; routing number: 021000021; "
+                    "DOB: 01/15/2000."
+                ),
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/event-stream")
+    assert _parse_sse_events(response.text) == [
+        (
+            "sensitive_input_detected",
+            {
+                "message": message_routes.SENSITIVE_INPUT_WARNING,
+                "redacted_user_prompt": (
+                    "Student [REDACTED_STUDENT_ID]; SSN [REDACTED_SSN]; "
+                    "ITIN: [REDACTED_ITIN]; card [REDACTED_PAYMENT_CARD]; "
+                    "routing number: [REDACTED_BANK_ROUTING_NUMBER]; "
+                    "DOB: [REDACTED_DATE_OF_BIRTH]."
+                ),
+                "detected_categories": [
+                    "payment_card",
+                    "itin",
+                    "ssn",
+                    "bank_routing_number",
+                    "student_id",
+                    "date_of_birth",
+                ],
+                "redaction_count": 6,
+            },
+        )
+    ]
+    assert await transactional_session.get(ChatGenerationAttempt, generation_attempt_id) is None
+    conversation_count_after = await transactional_session.scalar(
+        select(func.count(Conversation.id)).where(Conversation.user_id == user.id)
+    )
+    assert conversation_count_after == conversation_count_before
+
+
+@pytest.mark.asyncio
+async def test_internal_message_stream_scans_existing_chat_after_authorization(
+    transactional_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    isolated_sensitive_input_allowlist_cache: None,
+) -> None:
+    user = await _create_user(
+        transactional_session,
+        group_slug=SystemGroupSlug.USER,
+        email_prefix="stream-existing-sensitive-input",
+    )
+    conversation = Conversation(
+        title="Existing chat",
+        user=False,
+        project="demo",
+        user_id=user.id,
+        is_public=False,
+        kind="chat",
+    )
+    transactional_session.add(conversation)
+    await transactional_session.commit()
+    await _delete_sensitive_input_allowlist_registry(transactional_session)
+    generation_attempt_id = uuid4()
+
+    async def forbidden_model_work(*_: object, **__: object) -> None:
+        raise AssertionError("Sensitive input must not reach model-backed work")
+
+    monkeypatch.setattr(message_routes, "handle_conversation_turn", forbidden_model_work)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        authenticate_client(client, user.id)
+        response = await client.post(
+            "/api/messages/internal/stream",
+            json={
+                "conversation_id": str(conversation.id),
+                "generation_attempt_id": str(generation_attempt_id),
+                "user_prompt": "SSN, 123456789",
+            },
+        )
+
+    assert response.status_code == 200
+    assert _parse_sse_events(response.text) == [
+        (
+            "sensitive_input_detected",
+            {
+                "message": message_routes.SENSITIVE_INPUT_WARNING,
+                "redacted_user_prompt": "SSN, [REDACTED_SSN]",
+                "detected_categories": ["ssn"],
+                "redaction_count": 1,
+            },
+        )
+    ]
+    assert await transactional_session.get(ChatGenerationAttempt, generation_attempt_id) is None
+    assert (
+        await transactional_session.scalar(
+            select(func.count(Message.id)).where(Message.conversation_id == conversation.id)
+        )
+        == 0
+    )
+
+
+@pytest.mark.asyncio
+async def test_internal_message_stream_allows_sensitive_value_from_knowledge_base(
+    transactional_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    isolated_sensitive_input_allowlist_cache: None,
+) -> None:
+    user = await _create_user(
+        transactional_session,
+        group_slug=SystemGroupSlug.USER,
+        email_prefix="stream-allowed-sensitive-input",
+    )
+    await _delete_sensitive_input_allowlist_registry(transactional_session)
+    known_value = "321654987"
+    known_content = f"SSN, {known_value}"
+    training_document = Document(
+        type=DocumentType.TRAINING_MATERIAL,
+        id_=82001,
+        source_key=f"sensitive-input-api:{uuid4()}",
+        title="Approved sensitive-input example",
+        url="training-materials://sensitive-input-api/example.txt",
+        markdown_content=known_content,
+        token_count=len(known_content.split()),
+        character_count=len(known_content),
+        title_embedding=[0.0] * EMBEDDING_VECTOR_DIMENSIONS,
+    )
+    transactional_session.add(training_document)
+    await transactional_session.flush()
+    await refresh_sensitive_input_allowlist_registry(transactional_session)
+    await transactional_session.commit()
+    clear_sensitive_input_allowlist_cache()
+    generation_started = False
+
+    async def fail_generation(*_: object, **__: object) -> None:
+        nonlocal generation_started
+        generation_started = True
+        raise RuntimeError("Expected allowed-value generation failure")
+
+    async def noop_title(*_: object, **__: object) -> None:
+        return None
+
+    monkeypatch.setattr(message_routes, "handle_conversation_turn", fail_generation)
+    monkeypatch.setattr(message_routes, "_generate_initial_title", noop_title)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        authenticate_client(client, user.id)
+        response = await client.post(
+            "/api/messages/internal/stream",
+            json={"user_prompt": f"Please explain SSN, {known_value}."},
+        )
+
+    assert response.status_code == 200
+    assert generation_started is True
+    event_names = [name for name, _ in _parse_sse_events(response.text)]
+    assert "sensitive_input_detected" not in event_names
+    assert "error" in event_names
+
+
+@pytest.mark.asyncio
+async def test_internal_message_stream_does_not_scan_instruction_draft_testing(
+    transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await _create_user(
+        transactional_session,
+        group_slug=SystemGroupSlug.DEV,
+        email_prefix="stream-draft-student-id",
+    )
+    generation_started = False
+
+    async def fail_generation(*_: object, **__: object) -> None:
+        nonlocal generation_started
+        generation_started = True
+        raise RuntimeError("Expected draft generation failure")
+
+    async def noop_title(*_: object, **__: object) -> None:
+        return None
+
+    monkeypatch.setattr(message_routes, "handle_conversation_turn", fail_generation)
+    monkeypatch.setattr(message_routes, "_generate_initial_title", noop_title)
+    draft_prompt_templates = _draft_prompt_templates()
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        authenticate_client(client, user.id)
+        response = await client.post(
+            "/api/messages/internal/stream",
+            json={
+                "user_prompt": "Test the draft with student DU123456.",
+                "draft_prompt_templates": draft_prompt_templates,
+            },
+        )
+
+    assert response.status_code == 200
+    assert generation_started is True
+    event_names = [name for name, _ in _parse_sse_events(response.text)]
+    assert "sensitive_input_detected" not in event_names
+    assert "error" in event_names
+
+
+@pytest.mark.asyncio
+async def test_internal_message_stream_resolves_investigation_kind_before_sensitive_preflight(
+    transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    developer = await _create_user(
+        transactional_session,
+        group_slug=SystemGroupSlug.DEV,
+        email_prefix="stream-investigation-sensitive-input",
+    )
+    investigation = Conversation(
+        title="Sensitive investigation",
+        user=False,
+        project="demo",
+        user_id=developer.id,
+        is_public=False,
+        kind="investigation",
+    )
+    transactional_session.add(investigation)
+    await transactional_session.commit()
+    generation_started = False
+
+    async def fail_generation(*_: object, **__: object) -> None:
+        nonlocal generation_started
+        generation_started = True
+        raise RuntimeError("Expected investigation generation failure")
+
+    monkeypatch.setattr(message_routes, "handle_investigation_turn", fail_generation)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        authenticate_client(client, developer.id)
+        response = await client.post(
+            "/api/messages/internal/stream",
+            json={
+                "user_prompt": "Investigate SSN, 123456789.",
+                "conversation_id": str(investigation.id),
+            },
+        )
+
+    assert response.status_code == 200
+    assert generation_started is True
+    event_names = [name for name, _ in _parse_sse_events(response.text)]
+    assert "sensitive_input_detected" not in event_names
+    assert "error" in event_names
+
+
+@pytest.mark.asyncio
 async def test_internal_message_stream_rejects_invalid_reasoning_effort(
     transactional_session: AsyncSession,
 ) -> None:
@@ -731,6 +1108,64 @@ def test_internal_model_settings_apply_role_tiers_and_exclude_investigations(
     assert guardrail.azure_service_tier == "priority"
     assert investigation.azure_service_tier is None
     assert unused_guardrail.azure_service_tier == "priority"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("permission_overrides", "requested_model", "expected_status", "expected_detail"),
+    [
+        (
+            {PermissionKey.CHAT_MODEL_SELECTION: False},
+            "azure/allowed",
+            403,
+            "Model selection is not permitted",
+        ),
+        (
+            {PermissionKey.CHAT_MODEL_SELECTION: True},
+            "azure/unlisted",
+            400,
+            "Model is not available: azure/unlisted",
+        ),
+    ],
+)
+async def test_internal_message_stream_rejects_unauthorized_model_selection(
+    transactional_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
+    permission_overrides: dict[PermissionKey, bool | None],
+    requested_model: str,
+    expected_status: int,
+    expected_detail: str,
+) -> None:
+    user = await _create_user(
+        transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="model-selection"
+    )
+    await replace_user_permission_overrides(transactional_session, user, permission_overrides)
+    await transactional_session.commit()
+    monkeypatch.setattr(settings, "MODELS", "azure/allowed")
+
+    async def forbidden_model_work(*_: object, **__: object) -> None:
+        raise AssertionError("Rejected model selection must not reach model-backed work")
+
+    monkeypatch.setattr(message_routes, "handle_conversation_turn", forbidden_model_work)
+    monkeypatch.setattr(message_routes, "_generate_initial_title", forbidden_model_work)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        authenticate_client(client, user.id)
+        response = await client.post(
+            "/api/messages/internal/stream",
+            json={"user_prompt": "Hello", "chatbot_model": requested_model},
+        )
+
+    assert response.status_code == expected_status
+    assert response.json() == {"detail": expected_detail}
+    assert (
+        await transactional_session.scalar(
+            select(func.count(Conversation.id)).where(Conversation.user_id == user.id)
+        )
+        == 0
+    )
 
 
 @pytest.mark.asyncio
@@ -892,8 +1327,13 @@ async def test_internal_message_stream_returns_safe_retryable_generation_error(
     partial_message_ids: list[UUID] = []
 
     async def fail_conversation_turn(
-        *, user_prompt: str, session: AsyncSession, **_: object
+        *,
+        user_prompt: str,
+        session: AsyncSession,
+        event_emitter: Callable[[str, dict[str, object]], Awaitable[None]],
+        **_: object,
     ) -> tuple[UUID, MessageOut]:
+        await event_emitter("agent_stage", {"stage": "chatbot", "status": "start", "iteration": 1})
         user_message = Message(conversation_id=conversation.id, role="user", content=user_prompt)
         assistant_message = Message(
             conversation_id=conversation.id,
@@ -923,6 +1363,7 @@ async def test_internal_message_stream_returns_safe_retryable_generation_error(
 
         app.dependency_overrides[get_db_session] = override_get_db_session
         monkeypatch.setattr(message_routes, "generation_session", route_generation_session)
+        monkeypatch.setattr(message_routes, "generation_activity_session", route_generation_session)
         try:
             async with AsyncClient(
                 transport=ASGITransport(app=app), base_url="http://testserver"
@@ -940,7 +1381,7 @@ async def test_internal_message_stream_returns_safe_retryable_generation_error(
             app.dependency_overrides[get_db_session] = original_override
 
     events = _parse_sse_events(response.text)
-    assert [name for name, _payload in events] == ["conversation", "error"]
+    assert [name for name, _payload in events] == ["conversation", "agent_stage", "error"]
     error_payload = events[-1][1]
     assert error_payload == {
         "code": "message_generation_failed",
@@ -957,6 +1398,10 @@ async def test_internal_message_stream_returns_safe_retryable_generation_error(
     assert attempt.status == "failed"
     assert attempt.user_message_id is None
     assert attempt.assistant_message_id is None
+    assert attempt.active_agent_stage is None
+    assert attempt.active_agent_iteration is None
+    assert attempt.active_agent_started_at is None
+    assert attempt.activity_events is None
 
 
 @pytest.mark.asyncio
@@ -1158,10 +1603,26 @@ async def test_internal_message_generation_attempt_is_idempotent(
     turn_calls = 0
 
     async def fake_handle_conversation_turn(
-        *, user_prompt: str, session: AsyncSession, **_: object
+        *,
+        user_prompt: str,
+        session: AsyncSession,
+        event_emitter: Callable[[str, dict[str, object]], Awaitable[None]],
+        **_: object,
     ) -> tuple[UUID, MessageOut]:
         nonlocal turn_calls
         turn_calls += 1
+        await event_emitter("agent_stage", {"stage": "chatbot", "status": "start", "iteration": 1})
+        await event_emitter(
+            "tool_call",
+            {
+                "stage": "chatbot",
+                "status": "start",
+                "iteration": 1,
+                "tool_call_id": "tool-1",
+                "tool_name": "find_document_chunks",
+                "tool_input": {"query": user_prompt},
+            },
+        )
         user_message = Message(role="user", content=user_prompt, conversation=conversation)
         assistant_message = Message(
             role="assistant",
@@ -1178,6 +1639,20 @@ async def test_internal_message_generation_attempt_is_idempotent(
         )
         session.add(metadata)
         await session.flush()
+        await event_emitter(
+            "tool_call",
+            {
+                "stage": "chatbot",
+                "status": "end",
+                "iteration": 1,
+                "tool_call_id": "tool-1",
+                "tool_name": "find_document_chunks",
+                "tool_output": {"matches": 1},
+            },
+        )
+        await event_emitter(
+            "agent_stage", {"stage": "chatbot", "status": "end", "iteration": 1, "duration_ms": 250}
+        )
         return user_message.id, MessageOut(
             id=assistant_message.id,
             role="assistant",
@@ -1196,6 +1671,12 @@ async def test_internal_message_generation_attempt_is_idempotent(
         return None
 
     monkeypatch.setattr(message_routes, "handle_conversation_turn", fake_handle_conversation_turn)
+
+    @asynccontextmanager
+    async def activity_session() -> AsyncGenerator[AsyncSession]:
+        yield transactional_session
+
+    monkeypatch.setattr(message_routes, "generation_activity_session", activity_session)
     monkeypatch.setattr(
         message_routes, "_select_and_store_grounding_sources_in_background", finish_grounding
     )
@@ -1235,11 +1716,20 @@ async def test_internal_message_generation_attempt_is_idempotent(
         "conversation_id": str(conversation.id),
         "user_message_id": first_assistant["user_message_id"],
         "assistant_message_id": first_assistant["assistant_message_id"],
+        "active_agent_stage": None,
+        "active_agent_iteration": None,
+        "active_agent_elapsed_ms": None,
+        "activity_events": [],
     }
     assert mismatch_response.status_code == 409
     assert mismatch_response.json()["detail"] == (
         "Generation attempt payload does not match the original request"
     )
+    settled_attempt = await transactional_session.get(
+        ChatGenerationAttempt, generation_attempt_id, populate_existing=True
+    )
+    assert settled_attempt is not None
+    assert settled_attempt.activity_events is None
 
 
 @pytest.mark.asyncio
@@ -1323,6 +1813,9 @@ async def test_internal_generation_attempt_status_and_detail_keep_pending_work_n
         conversation_id=conversation.id,
         request_fingerprint="a" * 64,
         status="pending",
+        active_agent_stage="chatbot",
+        active_agent_iteration=2,
+        active_agent_started_at=current_time_utc() - timedelta(seconds=3),
     )
     transactional_session.add(attempt)
     await transactional_session.commit()
@@ -1343,10 +1836,190 @@ async def test_internal_generation_attempt_status_and_detail_keep_pending_work_n
         )
 
     assert owner_response.status_code == 200
-    assert owner_response.json()["status"] == "pending"
+    owner_payload = owner_response.json()
+    assert owner_payload["status"] == "pending"
+    assert owner_payload["active_agent_stage"] == "chatbot"
+    assert owner_payload["active_agent_iteration"] == 2
+    assert owner_payload["active_agent_elapsed_ms"] >= 3000
+    assert owner_payload["activity_events"] == []
     assert owner_detail_response.status_code == 200
-    assert owner_detail_response.json()["has_pending_generation_attempt"] is True
+    assert owner_detail_response.json()["pending_generation_attempt_id"] == str(attempt.id)
     assert other_response.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_generation_activity_status_exposes_compact_reconnect_history(
+    transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await _create_user(
+        transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="generation-activity"
+    )
+    conversation = Conversation(
+        title="Generation activity", user=False, project="demo", user_id=user.id, is_public=False
+    )
+    transactional_session.add(conversation)
+    await transactional_session.flush()
+    attempt = ChatGenerationAttempt(
+        user_id=user.id,
+        conversation_id=conversation.id,
+        request_fingerprint="a" * 64,
+        status="pending",
+    )
+    transactional_session.add(attempt)
+    await transactional_session.commit()
+
+    @asynccontextmanager
+    async def activity_session() -> AsyncGenerator[AsyncSession]:
+        yield transactional_session
+
+    monkeypatch.setattr(message_routes, "generation_activity_session", activity_session)
+
+    await message_routes.persist_generation_activity_event(
+        attempt.id,
+        event="agent_stage",
+        payload={"stage": "chatbot", "status": "start", "iteration": 1},
+    )
+    await transactional_session.refresh(attempt)
+    assert attempt.active_agent_stage == "chatbot"
+    assert attempt.active_agent_iteration == 1
+    assert attempt.active_agent_started_at is not None
+
+    await message_routes.persist_generation_activity_event(
+        attempt.id,
+        event="tool_call",
+        payload={
+            "stage": "chatbot",
+            "status": "start",
+            "iteration": 1,
+            "tool_call_id": "tool-1",
+            "tool_name": "find_document_chunks",
+            "tool_input": {"query": "undergraduate documents"},
+        },
+    )
+    await message_routes.persist_generation_activity_event(
+        attempt.id,
+        event="tool_call",
+        payload={
+            "stage": "chatbot",
+            "status": "end",
+            "iteration": 1,
+            "tool_call_id": "tool-1",
+            "tool_name": "find_document_chunks",
+            "tool_output": {"matches": 3},
+        },
+    )
+    await message_routes.persist_generation_activity_event(
+        attempt.id,
+        event="agent_stage",
+        payload={"stage": "chatbot", "status": "end", "iteration": 1, "duration_ms": 1250},
+    )
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        authenticate_client(client, user.id)
+        response = await client.get(f"/api/messages/internal/generation-attempts/{attempt.id}")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["active_agent_stage"] is None
+    assert payload["active_agent_iteration"] is None
+    assert payload["active_agent_elapsed_ms"] is None
+    assert payload["activity_events"] == [
+        {
+            "event": "agent_stage",
+            "sequence": 1,
+            "stage": "chatbot",
+            "status": "start",
+            "iteration": 1,
+        },
+        {
+            "event": "tool_call",
+            "sequence": 2,
+            "stage": "chatbot",
+            "status": "start",
+            "iteration": 1,
+            "tool_call_id": "tool-1",
+            "tool_name": "find_document_chunks",
+        },
+        {
+            "event": "tool_call",
+            "sequence": 3,
+            "stage": "chatbot",
+            "status": "end",
+            "iteration": 1,
+            "tool_call_id": "tool-1",
+            "tool_name": "find_document_chunks",
+        },
+        {
+            "event": "agent_stage",
+            "sequence": 4,
+            "stage": "chatbot",
+            "status": "end",
+            "iteration": 1,
+            "duration_ms": 1250,
+        },
+    ]
+
+
+@pytest.mark.asyncio
+async def test_generation_activity_status_caps_oldest_events(
+    transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    user = await _create_user(
+        transactional_session,
+        group_slug=SystemGroupSlug.USER,
+        email_prefix="generation-activity-cap",
+    )
+    conversation = Conversation(
+        title="Capped activity", user=False, project="demo", user_id=user.id, is_public=False
+    )
+    transactional_session.add(conversation)
+    await transactional_session.flush()
+    attempt = ChatGenerationAttempt(
+        user_id=user.id,
+        conversation_id=conversation.id,
+        request_fingerprint="a" * 64,
+        status="pending",
+        activity_events=[
+            {
+                "event": "tool_call",
+                "sequence": sequence,
+                "status": "end",
+                "tool_call_id": f"tool-{sequence}",
+            }
+            for sequence in range(1, 101)
+        ],
+    )
+    transactional_session.add(attempt)
+    await transactional_session.commit()
+
+    @asynccontextmanager
+    async def activity_session() -> AsyncGenerator[AsyncSession]:
+        yield transactional_session
+
+    monkeypatch.setattr(message_routes, "generation_activity_session", activity_session)
+    await message_routes.persist_generation_activity_event(
+        attempt.id,
+        event="tool_call",
+        payload={"status": "end", "tool_call_id": "tool-101", "tool_name": "retrieve_documents"},
+    )
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        authenticate_client(client, user.id)
+        response = await client.get(f"/api/messages/internal/generation-attempts/{attempt.id}")
+
+    events = response.json()["activity_events"]
+    assert len(events) == 100
+    assert events[0]["sequence"] == 2
+    assert events[-1] == {
+        "event": "tool_call",
+        "sequence": 101,
+        "status": "end",
+        "tool_call_id": "tool-101",
+        "tool_name": "retrieve_documents",
+    }
 
 
 @pytest.mark.asyncio
@@ -2291,9 +2964,21 @@ async def test_rag_build_stream_forwards_build_options(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("initial_status", ["running", "cancelling"])
-async def test_rag_build_cancel_clears_stale_manual_job(
-    initial_status: str, transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("initial_status", "lock_state", "expected_status", "expected_notifications"),
+    [
+        ("running", "available", "cancelled", ["cancelling", "cancelled"]),
+        ("cancelling", "available", "cancelled", ["cancelling", "cancelled"]),
+        ("running", "held", "cancelling", ["cancelling"]),
+    ],
+)
+async def test_rag_build_cancel_coordinates_with_pipeline_lock(
+    initial_status: str,
+    lock_state: Literal["available", "held"],
+    expected_status: str,
+    expected_notifications: list[str],
+    transactional_session: AsyncSession,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     admin = await _create_user(
         transactional_session, group_slug=SystemGroupSlug.ADMIN, email_prefix="rag-stale-cancel"
@@ -2314,8 +2999,16 @@ async def test_rag_build_cancel_clears_stale_manual_job(
     async def fake_get_session() -> AsyncGenerator[AsyncSession]:
         yield transactional_session
 
-    async def fake_rag_pipeline_lock_is_held() -> bool:
-        return False
+    lock_released = False
+
+    class FakeLock:
+        async def release(self) -> None:
+            nonlocal lock_released
+            lock_released = True
+
+    async def fake_try_acquire_rag_pipeline_lock(*, job_name: str) -> FakeLock | None:
+        assert job_name == "cancel_rag_build"
+        return FakeLock() if lock_state == "available" else None
 
     published_statuses: list[str] = []
 
@@ -2327,7 +3020,9 @@ async def test_rag_build_cancel_clears_stale_manual_job(
         published_statuses.append(status)
 
     monkeypatch.setattr(rag_job_tracking, "get_session", fake_get_session)
-    monkeypatch.setattr(rag_routes, "rag_pipeline_lock_is_held", fake_rag_pipeline_lock_is_held)
+    monkeypatch.setattr(
+        rag_routes, "try_acquire_rag_pipeline_lock", fake_try_acquire_rag_pipeline_lock
+    )
     monkeypatch.setattr(
         rag_routes, "publish_rag_build_notification", fake_publish_rag_build_notification
     )
@@ -2339,14 +3034,19 @@ async def test_rag_build_cancel_clears_stale_manual_job(
         response = await client.post("/api/rag/build/cancel")
 
     assert response.status_code == 200
-    assert response.json() == {"job_id": str(stale_job_id), "status": "cancelled"}
-    assert published_statuses == ["cancelling", "cancelled"]
+    assert response.json() == {"job_id": str(stale_job_id), "status": expected_status}
+    assert published_statuses == expected_notifications
+    assert lock_released is (lock_state == "available")
     transactional_session.expire_all()
     reloaded_job = await transactional_session.get(RagBuildJob, stale_job_id)
     assert reloaded_job is not None
-    assert reloaded_job.status == "cancelled"
-    assert reloaded_job.finished_at is not None
-    assert reloaded_job.error_message == "RAG build was cancelled"
+    assert reloaded_job.status == expected_status
+    if expected_status == "cancelled":
+        assert reloaded_job.finished_at is not None
+        assert reloaded_job.error_message == "RAG build was cancelled"
+    else:
+        assert reloaded_job.finished_at is None
+        assert reloaded_job.error_message is None
 
 
 @pytest.mark.asyncio
@@ -2855,7 +3555,7 @@ async def test_paginated_conversations_filters_turns_in_an_exact_created_cohort(
     one_turn = Conversation(
         title="One turn in range",
         user=False,
-        project="postuni",
+        project="demo",
         user_id=reviewer.id,
         is_public=False,
         created_at=range_start + timedelta(hours=1),
@@ -2863,7 +3563,7 @@ async def test_paginated_conversations_filters_turns_in_an_exact_created_cohort(
     two_turns = Conversation(
         title="Two turns in range",
         user=False,
-        project="postuni",
+        project="demo",
         user_id=reviewer.id,
         is_public=False,
         created_at=range_start + timedelta(hours=2),
@@ -2871,7 +3571,7 @@ async def test_paginated_conversations_filters_turns_in_an_exact_created_cohort(
     zero_turns = Conversation(
         title="Zero turns in range",
         user=False,
-        project="postuni",
+        project="demo",
         user_id=reviewer.id,
         is_public=False,
         created_at=range_start + timedelta(hours=3),
@@ -2879,7 +3579,7 @@ async def test_paginated_conversations_filters_turns_in_an_exact_created_cohort(
     outside_cohort = Conversation(
         title="Created before range",
         user=False,
-        project="postuni",
+        project="demo",
         user_id=reviewer.id,
         is_public=False,
         created_at=range_start - timedelta(hours=1),

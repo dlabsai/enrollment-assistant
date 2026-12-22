@@ -10,7 +10,8 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import BigInteger, case, false, func, literal_column, or_, select
+from sqlalchemy import BigInteger, Row, case, false, func, literal_column, or_, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -62,6 +63,8 @@ from app.chat.generation_attempts import (
     GENERATION_ATTEMPT_PENDING,
 )
 from app.chat.internal_summary import summarize_internal_conversation
+from app.chat.sensitive_input import SENSITIVE_INPUT_WARNING, redact_sensitive_input
+from app.chat.sensitive_input_allowlist import get_sensitive_input_allowlist
 from app.chat.title import (
     build_fallback_title,
     generate_conversation_title,
@@ -95,7 +98,7 @@ from app.prompt_sets import get_template_filenames_for_scope, hash_prompt_templa
 from app.utils import current_time_utc, logger
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
+    from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Sequence
 
 _background_tasks: set[asyncio.Task[Any]] = set()
 
@@ -106,6 +109,13 @@ async def generation_session() -> AsyncGenerator[AsyncSession]:
 
     The worker outlives the HTTP request, so it cannot use the request-scoped session.
     """
+    async with get_session() as session:
+        yield session
+
+
+@asynccontextmanager
+async def generation_activity_session() -> AsyncGenerator[AsyncSession]:
+    """Open the short transaction used to publish reconnectable activity."""
     async with get_session() as session:
         yield session
 
@@ -131,10 +141,38 @@ router = APIRouter(tags=["messages"])
 _PREVIEW_MAX_LENGTH = 220
 _MESSAGE_GENERATION_FAILED_MESSAGE = "The response could not be completed."
 GenerationAttemptStatus = Literal["pending", "completed", "failed"]
+GenerationAgentStage = Literal["chatbot", "guardrails", "investigation"]
+_GENERATION_ACTIVITY_EVENT_LIMIT = 100
 
 
 def _format_sse_event(event: str, payload: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(payload)}\n\n"
+
+
+async def _build_sensitive_input_response(
+    session: AsyncSession, user_prompt: str
+) -> StreamingResponse | None:
+    redaction = redact_sensitive_input(user_prompt)
+    if redaction is None:
+        return None
+
+    allowed_fingerprints = await get_sensitive_input_allowlist(session)
+    if allowed_fingerprints:
+        redaction = redact_sensitive_input(user_prompt, allowed_fingerprints=allowed_fingerprints)
+        if redaction is None:
+            return None
+    event = _format_sse_event(
+        "sensitive_input_detected",
+        {
+            "message": SENSITIVE_INPUT_WARNING,
+            "redacted_user_prompt": redaction.redacted_text,
+            "detected_categories": [category.value for category in redaction.categories],
+            "redaction_count": redaction.redaction_count,
+        },
+    )
+    return StreamingResponse(
+        iter((event,)), media_type="text/event-stream", headers={"Cache-Control": "no-cache"}
+    )
 
 
 def generation_request_fingerprint(request: ChatRequest) -> str:
@@ -186,6 +224,10 @@ async def _finalize_failed_generation_attempt(
             return None
         if attempt.status == GENERATION_ATTEMPT_PENDING:
             attempt.status = GENERATION_ATTEMPT_FAILED
+            attempt.active_agent_stage = None
+            attempt.active_agent_iteration = None
+            attempt.active_agent_started_at = None
+            attempt.activity_events = None
             await session.commit()
     except Exception:
         logger.exception("Failed to finalize generation attempt %s", generation_attempt_id)
@@ -194,6 +236,102 @@ async def _finalize_failed_generation_attempt(
         return None
     else:
         return attempt
+
+
+def _build_generation_activity_event(
+    event: str, payload: dict[str, Any], *, sequence: int
+) -> dict[str, Any] | None:
+    status = payload.get("status")
+    stage = payload.get("stage")
+    iteration = payload.get("iteration")
+    if not isinstance(status, str) or status not in {"start", "end", "error"}:
+        return None
+    if stage is not None and (
+        not isinstance(stage, str) or stage not in {"chatbot", "guardrails", "investigation"}
+    ):
+        return None
+    if iteration is not None and not isinstance(iteration, int):
+        return None
+
+    persisted: dict[str, Any] = {"event": event, "sequence": sequence, "status": status}
+    if stage is not None:
+        persisted["stage"] = stage
+    if iteration is not None:
+        persisted["iteration"] = iteration
+
+    if event == "agent_stage":
+        if stage is None:
+            return None
+        duration_ms = payload.get("duration_ms")
+        if isinstance(duration_ms, int | float):
+            persisted["duration_ms"] = duration_ms
+        return persisted
+
+    if event != "tool_call":
+        return None
+    tool_call_id = payload.get("tool_call_id")
+    if not isinstance(tool_call_id, str):
+        return None
+    persisted["tool_call_id"] = tool_call_id
+    tool_name = payload.get("tool_name")
+    if isinstance(tool_name, str):
+        persisted["tool_name"] = tool_name
+    return persisted
+
+
+async def persist_generation_activity_event(
+    generation_attempt_id: UUID, *, event: str, payload: dict[str, Any]
+) -> None:
+    try:
+        async with generation_activity_session() as session:
+            attempt = await session.scalar(
+                select(ChatGenerationAttempt)
+                .where(
+                    ChatGenerationAttempt.id == generation_attempt_id,
+                    ChatGenerationAttempt.status == GENERATION_ATTEMPT_PENDING,
+                )
+                .with_for_update()
+            )
+            if attempt is None:
+                return
+
+            events = list(attempt.activity_events or [])
+            last_sequence = events[-1].get("sequence") if events else None
+            sequence = last_sequence + 1 if isinstance(last_sequence, int) else len(events) + 1
+            activity_event = _build_generation_activity_event(event, payload, sequence=sequence)
+            if activity_event is None:
+                return
+            events.append(activity_event)
+            attempt.activity_events = events[-_GENERATION_ACTIVITY_EVENT_LIMIT:]
+
+            if event == "agent_stage":
+                stage = cast("GenerationAgentStage", activity_event["stage"])
+                status = cast('Literal["start", "end", "error"]', activity_event["status"])
+                iteration = cast("int | None", activity_event.get("iteration"))
+                if status == "start":
+                    attempt.active_agent_stage = stage
+                    attempt.active_agent_iteration = iteration
+                    attempt.active_agent_started_at = current_time_utc()
+                elif (
+                    attempt.active_agent_stage == stage
+                    and attempt.active_agent_iteration == iteration
+                ):
+                    attempt.active_agent_stage = None
+                    attempt.active_agent_iteration = None
+                    attempt.active_agent_started_at = None
+            await session.commit()
+    except Exception:
+        logger.exception(
+            "Failed to persist activity for generation attempt %s", generation_attempt_id
+        )
+
+
+def _generation_agent_elapsed_ms(attempt: ChatGenerationAttempt) -> int | None:
+    if attempt.active_agent_stage is None or attempt.active_agent_started_at is None:
+        return None
+    return max(
+        0, round((current_time_utc() - attempt.active_agent_started_at).total_seconds() * 1000)
+    )
 
 
 def _require_generation_attempt(attempt: ChatGenerationAttempt | None) -> ChatGenerationAttempt:
@@ -294,6 +432,10 @@ class GenerationAttemptResponse(BaseModel):
     conversation_id: UUID
     user_message_id: UUID | None = None
     assistant_message_id: UUID | None = None
+    active_agent_stage: GenerationAgentStage | None = None
+    active_agent_iteration: int | None = None
+    active_agent_elapsed_ms: int | None = None
+    activity_events: list[dict[str, Any]] = []
 
 
 class MessageListItem(BaseModel):
@@ -340,6 +482,15 @@ class _MessageTraceSummary:
     span_id: str | None = None
 
 
+type _MessageListRow = Row[
+    Message, Conversation, int, str | None, str | None, float | None, int, int | None
+]
+
+
+def _optional_int(value: int | None) -> int | None:
+    return int(value) if value is not None else None
+
+
 async def _get_message_trace_summaries(
     session: AsyncSession, message_ids: list[UUID]
 ) -> dict[UUID, _MessageTraceSummary]:
@@ -352,7 +503,7 @@ async def _get_message_trace_summaries(
         .order_by(
             OtelSpan.message_id, OtelSpan.start_time.desc().nullslast(), OtelSpan.created_at.desc()
         )
-        .distinct(OtelSpan.message_id)
+        .ext(distinct_on(OtelSpan.message_id))
         .subquery()
     )
     trace_span = aliased(OtelSpan)
@@ -396,11 +547,9 @@ async def _get_message_trace_summaries(
     ).all()
     return {
         message_id: _MessageTraceSummary(
-            input_tokens=int(input_tokens) if input_tokens is not None else None,
-            cache_read_input_tokens=(
-                int(cache_read_input_tokens) if cache_read_input_tokens is not None else None
-            ),
-            output_tokens=int(output_tokens) if output_tokens is not None else None,
+            input_tokens=_optional_int(input_tokens),
+            cache_read_input_tokens=_optional_int(cache_read_input_tokens),
+            output_tokens=_optional_int(output_tokens),
             response_cost=float(response_cost) if response_cost is not None else None,
             guardrail_failure_count=int(guardrail_failure_count),
             trace_id=trace_id,
@@ -503,6 +652,34 @@ def _build_generation_timing_payload(message: Any) -> dict[str, Any] | None:
     payload = {key: value for key, value in raw_payload.items() if value is not None}
 
     return payload or None
+
+
+def _ensure_model_selection_allowed(
+    request: ChatRequest, permission_map: dict[PermissionKey, bool]
+) -> None:
+    requested_models = [
+        model for model in (request.chatbot_model, request.guardrail_model) if model is not None
+    ]
+    requests_reasoning_effort = (
+        request.chatbot_reasoning_effort is not None
+        or request.guardrail_reasoning_effort is not None
+    )
+    if not requested_models and not requests_reasoning_effort:
+        return
+    if not permission_map.get(PermissionKey.CHAT_MODEL_SELECTION, False):
+        raise HTTPException(status_code=403, detail="Model selection is not permitted")
+    for model in requested_models:
+        if not settings.is_selectable_model(model):
+            raise HTTPException(status_code=400, detail=f"Model is not available: {model}")
+
+
+def _ensure_instruction_testing_allowed(
+    request: ChatRequest, permission_map: dict[PermissionKey, bool]
+) -> None:
+    if request.draft_prompt_templates is None and request.prompt_set_version_id is None:
+        return
+    if not permission_map.get(PermissionKey.ACCESS_INSTRUCTIONS, False):
+        raise HTTPException(status_code=403, detail="Instruction testing is not permitted")
 
 
 def _ensure_investigation_access(permission_map: dict[PermissionKey, bool]) -> None:
@@ -921,10 +1098,12 @@ async def list_messages(
         guardrail_retry_count,
         maintain_column_froms=True,
     ).where(Message.id.in_(page_ids))
-    page_rows = (await session.execute(page_details_stmt)).all()
-    page_rows_by_id = {row[0].id: row for row in page_rows}
-    ordered_page_rows = [
-        page_rows_by_id[message_id] for message_id in page_ids if message_id in page_rows_by_id
+    detail_rows = cast(
+        "Sequence[_MessageListRow]", (await session.execute(page_details_stmt)).all()
+    )
+    detail_rows_by_id = {row[0].id: row for row in detail_rows}
+    ordered_detail_rows = [
+        detail_rows_by_id[message_id] for message_id in page_ids if message_id in detail_rows_by_id
     ]
     trace_summaries = await _get_message_trace_summaries(session, page_ids)
 
@@ -938,7 +1117,7 @@ async def list_messages(
         generation_time_ms_value,
         tool_call_count_value,
         guardrail_retry_count_value,
-    ) in ordered_page_rows:
+    ) in ordered_detail_rows:
         trace_summary = trace_summaries.get(message.id, _MessageTraceSummary())
         items.append(
             MessageListItem(
@@ -1216,6 +1395,10 @@ async def get_internal_generation_attempt(
         conversation_id=attempt.conversation_id,
         user_message_id=attempt.user_message_id,
         assistant_message_id=attempt.assistant_message_id,
+        active_agent_stage=cast("GenerationAgentStage | None", attempt.active_agent_stage),
+        active_agent_iteration=attempt.active_agent_iteration,
+        active_agent_elapsed_ms=_generation_agent_elapsed_ms(attempt),
+        activity_events=attempt.activity_events or [],
     )
 
 
@@ -1319,6 +1502,8 @@ async def send_internal_message_stream(
     if existing_attempt is not None:
         _raise_existing_generation_attempt(existing_attempt)
 
+    _ensure_model_selection_allowed(request, permission_map)
+    _ensure_instruction_testing_allowed(request, permission_map)
     if conversation_kind == "investigation":
         _ensure_investigation_access(permission_map)
         if request.conversation_id is None:
@@ -1337,6 +1522,12 @@ async def send_internal_message_stream(
             raise HTTPException(
                 status_code=400, detail="A new conversation cannot have a parent message"
             )
+        if conversation_kind == "chat" and prompt_context is None:
+            sensitive_input_response = await _build_sensitive_input_response(
+                session, request.user_prompt
+            )
+            if sensitive_input_response is not None:
+                return sensitive_input_response
         conversation = Conversation(
             title=build_fallback_title(request.user_prompt),
             user=False,
@@ -1359,6 +1550,12 @@ async def send_internal_message_stream(
             conversation_kind = "investigation"
         elif conversation_kind == "investigation":
             raise HTTPException(status_code=400, detail="Conversation is not an investigation")
+        if conversation_kind == "chat" and prompt_context is None:
+            sensitive_input_response = await _build_sensitive_input_response(
+                session, request.user_prompt
+            )
+            if sensitive_input_response is not None:
+                return sensitive_input_response
         if request.is_regeneration and (
             not parent_message_was_provided or parent_message_id is None
         ):
@@ -1475,6 +1672,10 @@ async def send_internal_message_stream(
                         )
 
                 async def emit_agent_event(event: str, payload: dict[str, Any]) -> None:
+                    if event in {"agent_stage", "tool_call"}:
+                        await persist_generation_activity_event(
+                            generation_attempt_id, event=event, payload=payload
+                        )
                     await emit(event, {"conversation_id": str(conversation_id), **payload})
 
                 with span_persistence_scope() as response_span_scope:
@@ -1530,6 +1731,10 @@ async def send_internal_message_stream(
                 generation_attempt.status = GENERATION_ATTEMPT_COMPLETED
                 generation_attempt.user_message_id = user_message_id
                 generation_attempt.assistant_message_id = assistant_message_out.id
+                generation_attempt.active_agent_stage = None
+                generation_attempt.active_agent_iteration = None
+                generation_attempt.active_agent_started_at = None
+                generation_attempt.activity_events = None
                 await session.commit()
                 persisted_user_message_id = user_message_id
                 persisted_assistant_message = assistant_message_out

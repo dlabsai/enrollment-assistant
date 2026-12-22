@@ -20,9 +20,7 @@ export const TraceSheetResizeHandle = ({
             className={cn(
                 "h-full w-1 rounded-full transition-colors",
                 "group-hover/resize:bg-muted-foreground/40 group-focus-visible/resize:bg-muted-foreground/50",
-                isResizing
-                    ? "bg-muted-foreground/60"
-                    : "bg-transparent",
+                isResizing ? "bg-muted-foreground/60" : "bg-transparent",
             )}
         />
     </div>

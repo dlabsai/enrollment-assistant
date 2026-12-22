@@ -3,10 +3,7 @@ import { useCallback, useEffect } from "react";
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
 import { useAsyncData } from "../../lib/hooks/use-async-data";
 import type { CustomTimeRange, TimeRangeValue } from "../../lib/time-range";
-import {
-    fetchChatInsightData,
-    fetchLatestChatInsightRun,
-} from "../lib/api";
+import { fetchChatInsightData, fetchLatestChatInsightRun } from "../lib/api";
 import type { ChatInsightData } from "../types";
 
 interface UseChatInsightsDataResult {
@@ -25,12 +22,8 @@ export const useChatInsightsData = (
 ): UseChatInsightsDataResult => {
     const api = useAuthenticatedApi();
     const load = useCallback(
-        async (signal: AbortSignal) => fetchChatInsightData(
-                api,
-                timeRange,
-                customRange,
-                signal,
-            ),
+        async (signal: AbortSignal) =>
+            fetchChatInsightData(api, timeRange, customRange, signal),
         [api, customRange, timeRange],
     );
     const { data, loading, hasLoaded, error, refresh } = useAsyncData<

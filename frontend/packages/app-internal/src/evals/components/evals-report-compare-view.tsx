@@ -201,23 +201,25 @@ export const EvalsReportCompareView = ({
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectGroup>
-                                            {compareGroupReports.map((report) => (
-                                                <SelectItem
-                                                    key={report.id}
-                                                    value={report.id}
-                                                >
-                                                    <span className="flex flex-col text-left">
-                                                        <span>
-                                                            {formatTimestamp(
-                                                                report.generatedAt,
-                                                            )}
+                                            {compareGroupReports.map(
+                                                (report) => (
+                                                    <SelectItem
+                                                        key={report.id}
+                                                        value={report.id}
+                                                    >
+                                                        <span className="flex flex-col text-left">
+                                                            <span>
+                                                                {formatTimestamp(
+                                                                    report.generatedAt,
+                                                                )}
+                                                            </span>
+                                                            <span className="text-muted-foreground text-xs">
+                                                                {report.title}
+                                                            </span>
                                                         </span>
-                                                        <span className="text-muted-foreground text-xs">
-                                                            {report.title}
-                                                        </span>
-                                                    </span>
-                                                </SelectItem>
-                                            ))}
+                                                    </SelectItem>
+                                                ),
+                                            )}
                                         </SelectGroup>
                                     </SelectContent>
                                 </Select>
@@ -320,260 +322,274 @@ export const EvalsReportCompareView = ({
                                 </div>
                             </div>
                         </div>
-                        {detailError === undefined ? compareGroupReports.length < 2 ? (
-                            <div className="text-muted-foreground text-sm">
-                                Select a report type with at least two runs to
-                                compare.
-                            </div>
-                        ) : compareLeftId === undefined ||
-                          compareRightId === undefined ? (
-                            <div className="text-muted-foreground text-sm">
-                                Select two reports to compare.
-                            </div>
-                        ) : compareLoading ? (
-                            <LoadingState className="min-h-40 text-sm" />
-                        ) : (
-                            <div className="flex flex-col gap-6">
-                                <div className="flex flex-col gap-2">
-                                    <div className="text-foreground text-xs font-semibold">
-                                        Models
-                                    </div>
-                                    {compareModelRows.length === 0 ? (
-                                        <div className="text-muted-foreground text-sm">
-                                            No model configuration data
-                                            available.
+                        {detailError === undefined ? (
+                            compareGroupReports.length < 2 ? (
+                                <div className="text-muted-foreground text-sm">
+                                    Select a report type with at least two runs
+                                    to compare.
+                                </div>
+                            ) : compareLeftId === undefined ||
+                              compareRightId === undefined ? (
+                                <div className="text-muted-foreground text-sm">
+                                    Select two reports to compare.
+                                </div>
+                            ) : compareLoading ? (
+                                <LoadingState className="min-h-40 text-sm" />
+                            ) : (
+                                <div className="flex flex-col gap-6">
+                                    <div className="flex flex-col gap-2">
+                                        <div className="text-foreground text-xs font-semibold">
+                                            Models
                                         </div>
-                                    ) : (
-                                        <div className="overflow-x-auto">
-                                            <Table>
-                                                <TableHeader>
-                                                    <TableRow>
-                                                        <TableHead>
-                                                            Role
-                                                        </TableHead>
-                                                        <TableHead>
-                                                            Baseline
-                                                        </TableHead>
-                                                        <TableHead>
-                                                            Compare
-                                                        </TableHead>
-                                                        <TableHead>Δ</TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
-                                                    {compareModelRows.map(
-                                                        (row) => {
-                                                            const leftModel =
-                                                                row.left?.model;
-                                                            const rightModel =
-                                                                row.right?.model;
-                                                            const delta =
-                                                                resolveModelDelta(
-                                                                    leftModel,
-                                                                    rightModel,
-                                                                );
-                                                            return (
-                                                                <TableRow
-                                                                    key={
-                                                                        row.role
-                                                                    }
-                                                                >
-                                                                    <TableCell className="font-medium">
-                                                                        {
+                                        {compareModelRows.length === 0 ? (
+                                            <div className="text-muted-foreground text-sm">
+                                                No model configuration data
+                                                available.
+                                            </div>
+                                        ) : (
+                                            <div className="overflow-x-auto">
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>
+                                                                Role
+                                                            </TableHead>
+                                                            <TableHead>
+                                                                Baseline
+                                                            </TableHead>
+                                                            <TableHead>
+                                                                Compare
+                                                            </TableHead>
+                                                            <TableHead>
+                                                                Δ
+                                                            </TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {compareModelRows.map(
+                                                            (row) => {
+                                                                const leftModel =
+                                                                    row.left
+                                                                        ?.model;
+                                                                const rightModel =
+                                                                    row.right
+                                                                        ?.model;
+                                                                const delta =
+                                                                    resolveModelDelta(
+                                                                        leftModel,
+                                                                        rightModel,
+                                                                    );
+                                                                return (
+                                                                    <TableRow
+                                                                        key={
                                                                             row.role
                                                                         }
-                                                                    </TableCell>
-                                                                    <TableCell className="text-xs break-words">
-                                                                        {formatModelValue(
-                                                                            leftModel,
-                                                                        )}
-                                                                    </TableCell>
-                                                                    <TableCell className="text-xs break-words">
-                                                                        {formatModelValue(
-                                                                            rightModel,
-                                                                        )}
-                                                                    </TableCell>
-                                                                    <TableCell
-                                                                        className={`text-xs ${delta.className}`}
                                                                     >
-                                                                        {
-                                                                            delta.label
-                                                                        }
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            );
-                                                        },
-                                                    )}
-                                                </TableBody>
-                                            </Table>
-                                        </div>
-                                    )}
-                                </div>
-                                <div className="flex flex-col gap-2">
-                                    <div className="text-foreground text-xs font-semibold">
-                                        Summary
+                                                                        <TableCell className="font-medium">
+                                                                            {
+                                                                                row.role
+                                                                            }
+                                                                        </TableCell>
+                                                                        <TableCell className="text-xs break-words">
+                                                                            {formatModelValue(
+                                                                                leftModel,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell className="text-xs break-words">
+                                                                            {formatModelValue(
+                                                                                rightModel,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell
+                                                                            className={`text-xs ${delta.className}`}
+                                                                        >
+                                                                            {
+                                                                                delta.label
+                                                                            }
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                );
+                                                            },
+                                                        )}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                        )}
                                     </div>
-                                    {compareRows.length === 0 ? (
-                                        <div className="text-muted-foreground text-sm">
-                                            No summary data available for
-                                            comparison.
+                                    <div className="flex flex-col gap-2">
+                                        <div className="text-foreground text-xs font-semibold">
+                                            Summary
                                         </div>
-                                    ) : (
-                                        <div className="overflow-x-auto">
-                                            <Table>
-                                                <TableHeader>
-                                                    <TableRow>
-                                                        <TableHead>
-                                                            Case
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            Pass (Baseline)
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            Pass (Compare)
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            Δ
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            Errors (Baseline)
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            Errors (Compare)
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            Δ
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            Median (Baseline)
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            Median (Compare)
-                                                        </TableHead>
-                                                        <TableHead className="text-right">
-                                                            Δ
-                                                        </TableHead>
-                                                    </TableRow>
-                                                </TableHeader>
-                                                <TableBody>
-                                                    {compareRows.map((row) => {
-                                                        const {
-                                                            caseName,
-                                                            left,
-                                                            right,
-                                                        } = row;
-                                                        const leftPassRate =
-                                                            left?.passRate;
-                                                        const rightPassRate =
-                                                            right?.passRate;
-                                                        const passDelta =
-                                                            leftPassRate !==
-                                                                undefined &&
-                                                            rightPassRate !==
-                                                                undefined
-                                                                ? rightPassRate -
-                                                                  leftPassRate
-                                                                : undefined;
-                                                        const leftErrorRate =
-                                                            left?.runtimeErrorRate;
-                                                        const rightErrorRate =
-                                                            right?.runtimeErrorRate;
-                                                        const errorDelta =
-                                                            leftErrorRate !==
-                                                                undefined &&
-                                                            rightErrorRate !==
-                                                                undefined
-                                                                ? rightErrorRate -
-                                                                  leftErrorRate
-                                                                : undefined;
-                                                        const leftDuration =
-                                                            left?.durationMedian;
-                                                        const rightDuration =
-                                                            right?.durationMedian;
-                                                        const durationDelta =
-                                                            leftDuration !==
-                                                                undefined &&
-                                                            rightDuration !==
-                                                                undefined
-                                                                ? rightDuration -
-                                                                  leftDuration
-                                                                : undefined;
-                                                        return (
-                                                            <TableRow
-                                                                key={caseName}
-                                                            >
-                                                                <TableCell className="font-medium">
-                                                                    {caseName}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatPercentValue(
-                                                                        leftPassRate,
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatPercentValue(
-                                                                        rightPassRate,
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell
-                                                                    className={`text-right tabular-nums ${getDeltaClassName(
-                                                                        passDelta,
-                                                                        true,
-                                                                    )}`}
-                                                                >
-                                                                    {formatDeltaPercent(
-                                                                        passDelta,
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatPercentValue(
-                                                                        leftErrorRate,
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatPercentValue(
-                                                                        rightErrorRate,
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell
-                                                                    className={`text-right tabular-nums ${getDeltaClassName(
-                                                                        errorDelta,
-                                                                        false,
-                                                                    )}`}
-                                                                >
-                                                                    {formatDeltaPercent(
-                                                                        errorDelta,
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatDurationValue(
-                                                                        leftDuration,
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell className="text-right tabular-nums">
-                                                                    {formatDurationValue(
-                                                                        rightDuration,
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell
-                                                                    className={`text-right tabular-nums ${getDeltaClassName(
-                                                                        durationDelta,
-                                                                        false,
-                                                                    )}`}
-                                                                >
-                                                                    {formatDeltaDuration(
-                                                                        durationDelta,
-                                                                    )}
-                                                                </TableCell>
-                                                            </TableRow>
-                                                        );
-                                                    })}
-                                                </TableBody>
-                                            </Table>
-                                        </div>
-                                    )}
+                                        {compareRows.length === 0 ? (
+                                            <div className="text-muted-foreground text-sm">
+                                                No summary data available for
+                                                comparison.
+                                            </div>
+                                        ) : (
+                                            <div className="overflow-x-auto">
+                                                <Table>
+                                                    <TableHeader>
+                                                        <TableRow>
+                                                            <TableHead>
+                                                                Case
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Pass (Baseline)
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Pass (Compare)
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Δ
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Errors
+                                                                (Baseline)
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Errors (Compare)
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Δ
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Median
+                                                                (Baseline)
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Median (Compare)
+                                                            </TableHead>
+                                                            <TableHead className="text-right">
+                                                                Δ
+                                                            </TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
+                                                        {compareRows.map(
+                                                            (row) => {
+                                                                const {
+                                                                    caseName,
+                                                                    left,
+                                                                    right,
+                                                                } = row;
+                                                                const leftPassRate =
+                                                                    left?.passRate;
+                                                                const rightPassRate =
+                                                                    right?.passRate;
+                                                                const passDelta =
+                                                                    leftPassRate !==
+                                                                        undefined &&
+                                                                    rightPassRate !==
+                                                                        undefined
+                                                                        ? rightPassRate -
+                                                                          leftPassRate
+                                                                        : undefined;
+                                                                const leftErrorRate =
+                                                                    left?.runtimeErrorRate;
+                                                                const rightErrorRate =
+                                                                    right?.runtimeErrorRate;
+                                                                const errorDelta =
+                                                                    leftErrorRate !==
+                                                                        undefined &&
+                                                                    rightErrorRate !==
+                                                                        undefined
+                                                                        ? rightErrorRate -
+                                                                          leftErrorRate
+                                                                        : undefined;
+                                                                const leftDuration =
+                                                                    left?.durationMedian;
+                                                                const rightDuration =
+                                                                    right?.durationMedian;
+                                                                const durationDelta =
+                                                                    leftDuration !==
+                                                                        undefined &&
+                                                                    rightDuration !==
+                                                                        undefined
+                                                                        ? rightDuration -
+                                                                          leftDuration
+                                                                        : undefined;
+                                                                return (
+                                                                    <TableRow
+                                                                        key={
+                                                                            caseName
+                                                                        }
+                                                                    >
+                                                                        <TableCell className="font-medium">
+                                                                            {
+                                                                                caseName
+                                                                            }
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right tabular-nums">
+                                                                            {formatPercentValue(
+                                                                                leftPassRate,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right tabular-nums">
+                                                                            {formatPercentValue(
+                                                                                rightPassRate,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell
+                                                                            className={`text-right tabular-nums ${getDeltaClassName(
+                                                                                passDelta,
+                                                                                true,
+                                                                            )}`}
+                                                                        >
+                                                                            {formatDeltaPercent(
+                                                                                passDelta,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right tabular-nums">
+                                                                            {formatPercentValue(
+                                                                                leftErrorRate,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right tabular-nums">
+                                                                            {formatPercentValue(
+                                                                                rightErrorRate,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell
+                                                                            className={`text-right tabular-nums ${getDeltaClassName(
+                                                                                errorDelta,
+                                                                                false,
+                                                                            )}`}
+                                                                        >
+                                                                            {formatDeltaPercent(
+                                                                                errorDelta,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right tabular-nums">
+                                                                            {formatDurationValue(
+                                                                                leftDuration,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right tabular-nums">
+                                                                            {formatDurationValue(
+                                                                                rightDuration,
+                                                                            )}
+                                                                        </TableCell>
+                                                                        <TableCell
+                                                                            className={`text-right tabular-nums ${getDeltaClassName(
+                                                                                durationDelta,
+                                                                                false,
+                                                                            )}`}
+                                                                        >
+                                                                            {formatDeltaDuration(
+                                                                                durationDelta,
+                                                                            )}
+                                                                        </TableCell>
+                                                                    </TableRow>
+                                                                );
+                                                            },
+                                                        )}
+                                                    </TableBody>
+                                                </Table>
+                                            </div>
+                                        )}
+                                    </div>
                                 </div>
-                            </div>
+                            )
                         ) : (
                             <InlineError
                                 message={detailError}

@@ -87,6 +87,8 @@ async def _resolve_parent_message_id(request: ChatRequest, session: SessionDep) 
 @router.post("/public/message", response_model=ChatResponse)
 async def send_public_message(request: ChatRequest, session: SessionDep) -> ChatResponse:
     """Send a message from the unauthenticated public widget."""
+    if not settings.PUBLIC_CHAT_ENABLED:
+        raise HTTPException(status_code=404, detail="Not Found")
     parent_message_id = await _resolve_parent_message_id(request, session)
     chatbot_settings, guardrail_settings = _get_model_settings()
 

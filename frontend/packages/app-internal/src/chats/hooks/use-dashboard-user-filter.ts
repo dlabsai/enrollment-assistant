@@ -54,8 +54,7 @@ export const useDashboardUserFilter = ({
     const [open, setOpen] = useState(false);
     const [loading, setLoading] = useState(false);
     const ownerGroupOptions = useMemo(
-        () =>
-            platform === "public" ? [] : buildOwnerGroupFilterOptions(user),
+        () => (platform === "public" ? [] : buildOwnerGroupFilterOptions(user)),
         [platform, user],
     );
 
@@ -63,7 +62,9 @@ export const useDashboardUserFilter = ({
         const timeout = setTimeout(() => {
             setSearchQuery(searchInput.trim());
         }, 300);
-        return (): void => { clearTimeout(timeout); };
+        return (): void => {
+            clearTimeout(timeout);
+        };
     }, [searchInput]);
 
     useEffect(() => {

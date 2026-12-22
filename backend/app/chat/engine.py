@@ -19,7 +19,6 @@ from pydantic_ai import (
     PartDeltaEvent,
     PartEndEvent,
     PartStartEvent,
-    RetryPromptPart,
     ThinkingPart,
     ThinkingPartDelta,
 )
@@ -190,7 +189,6 @@ def _create_tool_event_handler(
     if event_emitter is None:
         return None
 
-    tool_lookup: dict[str, str] = {}
     thinking_content: dict[int, str] = {}
     thinking_ids: dict[int, str] = {}
 
@@ -198,7 +196,6 @@ def _create_tool_event_handler(
         if isinstance(event, FunctionToolCallEvent):
             tool_call_id = event.tool_call_id
             tool_name = event.part.tool_name
-            tool_lookup[tool_call_id] = tool_name
 
             payload: dict[str, Any] = {
                 "stage": stage,
@@ -217,28 +214,23 @@ def _create_tool_event_handler(
 
         if isinstance(event, FunctionToolResultEvent):
             tool_call_id = event.tool_call_id
-            tool_name = tool_lookup.get(tool_call_id)
             status = "end"
             tool_output: Any | None = None
             tool_error_text: str | None = None
 
             result_part = event.part
-            if isinstance(result_part, RetryPromptPart):
+            if result_part.outcome == "success":
+                tool_output = _serialize_tool_output(result_part.content)
+            else:
                 status = "error"
                 tool_error_text = _serialize_error_text(result_part.content)
-                if result_part.tool_name is not None:
-                    tool_name = result_part.tool_name
-            elif isinstance(result_part, ToolReturnPart):
-                tool_output = _serialize_tool_output(result_part.content)
-                tool_name = result_part.tool_name
 
             payload: dict[str, Any] = {
                 "stage": stage,
                 "status": status,
                 "tool_call_id": tool_call_id,
+                "tool_name": result_part.tool_name,
             }
-            if tool_name is not None:
-                payload["tool_name"] = tool_name
             if tool_output is not None:
                 payload["tool_output"] = tool_output
             if tool_error_text is not None:

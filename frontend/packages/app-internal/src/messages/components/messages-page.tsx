@@ -1,8 +1,7 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import type {
-    ColumnDef,
+    ColumnVisibilityState,
     SortingState,
-    VisibilityState,
 } from "@tanstack/react-table";
 import { DEFAULT_HIGHLIGHT_CLASS } from "@va/shared/components/highlighted-text";
 import { Badge } from "@va/shared/components/ui/badge";
@@ -50,7 +49,10 @@ import {
     buildUserFilterParams,
 } from "../../chats/lib/user-filter-options";
 import type { ChatUserOption } from "../../chats/types";
-import { DataTable } from "../../components/data-table";
+import {
+    DataTable,
+    type DataTableColumnDef,
+} from "../../components/data-table";
 import { DataTableColumnVisibility } from "../../components/data-table-column-visibility";
 import { getDefaultDataTablePageSize } from "../../components/data-table-constants";
 import { PageHeader, PageHeaderGroup } from "../../components/page-header";
@@ -75,7 +77,7 @@ const formatTimestamp = formatTableTimestamp;
 
 const COLUMN_VISIBILITY_STORAGE_KEY = "messages-table-column-visibility";
 
-const loadColumnVisibility = (): VisibilityState => {
+const loadColumnVisibility = (): ColumnVisibilityState => {
     if (typeof window === "undefined") {
         return {};
     }
@@ -164,7 +166,7 @@ const openChatInNewTab = (conversationId: string): void => {
 
 const buildColumns = (
     canViewResponseCost: boolean,
-): ColumnDef<MessageListRow>[] => [
+): DataTableColumnDef<MessageListRow>[] => [
     {
         id: "content_length",
         accessorKey: "contentLength",
@@ -471,7 +473,7 @@ export const MessagesPage = (): JSX.Element => {
         [routeSearch.descending, routeSearch.sortBy],
     );
     const [columnVisibility, setColumnVisibility] =
-        useState<VisibilityState>(loadColumnVisibility);
+        useState<ColumnVisibilityState>(loadColumnVisibility);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | undefined>();
     const [page, setPage] = useState<MessageListPageResponse | undefined>();
@@ -1135,7 +1137,7 @@ export const MessagesPage = (): JSX.Element => {
                 >
                     <SheetHeader className="border-b px-4 py-4">
                         <div className="flex items-start justify-between gap-3">
-                            <div className="min-w-0 space-y-1">
+                            <div className="flex min-w-0 flex-col gap-1">
                                 <SheetTitle>{detailTitle}</SheetTitle>
                                 {selectedMessage !== undefined && (
                                     <SheetDescription>

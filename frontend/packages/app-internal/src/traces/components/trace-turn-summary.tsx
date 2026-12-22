@@ -1,10 +1,7 @@
 import { Toggle } from "@va/shared/components/ui/toggle";
 import { Fragment, type JSX, useMemo, useState } from "react";
 
-import {
-    formatLocaleNumber,
-    formatUsdCost,
-} from "../../lib/number-format";
+import { formatLocaleNumber, formatUsdCost } from "../../lib/number-format";
 import type { TraceCollapseControls } from "../hooks/use-trace-collapse";
 import type { TraceLayoutScope } from "../lib/trace-layout";
 import { getAggregateFailedResultCount } from "../lib/trace-outcomes";
@@ -26,10 +23,7 @@ import { TraceCollapseAllButton } from "./trace-collapse-all-button";
 import { TraceOutcomeBadge } from "./trace-outcome-badge";
 import { TraceSplitLayout } from "./trace-split-layout";
 import { TraceTimeline, type TraceTimelineRow } from "./trace-timeline";
-import {
-    ContentValue,
-    ExpandableMarkdownValue,
-} from "./trace-turn-content";
+import { ContentValue, ExpandableMarkdownValue } from "./trace-turn-content";
 import {
     renderMarkdownValue,
     renderPlainTextValue,
@@ -77,10 +71,7 @@ const isStructuredProjectedValue = (value: unknown): boolean =>
 const getNumberValue = (value: unknown): number | undefined =>
     typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
-const getNumberField = (
-    value: unknown,
-    key: string,
-): number | undefined => {
+const getNumberField = (value: unknown, key: string): number | undefined => {
     if (!isRecord(value)) {
         return undefined;
     }
@@ -98,13 +89,20 @@ const formatTokenUsage = (
         : `${tokenText} · ${formatUsdCost(cost)}`;
 };
 
-const renderProjectedScalarValue = (key: string, value: unknown): JSX.Element => (
+const renderProjectedScalarValue = (
+    key: string,
+    value: unknown,
+): JSX.Element => (
     <div className="text-muted-foreground text-xs break-words whitespace-pre-wrap">
         {stringifyFieldValue(key, value)}
     </div>
 );
 
-const renderProjectedValue = (key: string, value: unknown, formatted: boolean): JSX.Element => {
+const renderProjectedValue = (
+    key: string,
+    value: unknown,
+    formatted: boolean,
+): JSX.Element => {
     if (isStructuredProjectedValue(value)) {
         return (
             <ContentValue
@@ -188,16 +186,15 @@ const overviewStartMs = (item: TraceOverviewItem): number | undefined => {
     return Number.isNaN(value) ? undefined : value;
 };
 
-const formatOverviewDuration = (durationMs: number | null): string => formatDurationMs(durationMs);
+const formatOverviewDuration = (durationMs: number | null): string =>
+    formatDurationMs(durationMs);
 
 const getStandardModelValue = (item: TraceOverviewItem): string | undefined => {
     if (item.type !== "agent" && item.type !== "llm") {
         return undefined;
     }
-    const {model} = item.data;
-    return typeof model === "string" && model.trim() !== ""
-        ? model
-        : undefined;
+    const { model } = item.data;
+    return typeof model === "string" && model.trim() !== "" ? model : undefined;
 };
 
 const buildOverviewDepth = (
@@ -275,7 +272,7 @@ const renderToolCallPart = (part: TraceMessagePart): JSX.Element => {
     const parsedArguments = parseJsonRecursively(argumentsValue);
 
     return (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
             <div className="text-xs font-semibold uppercase">Tool call</div>
             <div className="text-sm font-semibold">{name}</div>
             {renderStructuredValue(parsedArguments)}
@@ -300,7 +297,7 @@ const renderToolResultPart = (part: TraceMessagePart): JSX.Element => {
     const parsedResult = parseJsonRecursively(resultValue);
 
     return (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
             <div className="text-xs font-semibold uppercase">Tool result</div>
             <div className="text-sm font-semibold">{name}</div>
             {renderStructuredValue(parsedResult)}
@@ -338,7 +335,9 @@ const renderToolKeyValue = (value: unknown): JSX.Element => {
 };
 
 const renderSummaryToolArguments = (value: unknown): JSX.Element => (
-    <div className="bg-muted/30 rounded-md border p-3">{renderToolKeyValue(value)}</div>
+    <div className="bg-muted/30 rounded-md border p-3">
+        {renderToolKeyValue(value)}
+    </div>
 );
 
 const renderSummaryToolResultValue = (
@@ -369,7 +368,7 @@ const renderSummaryToolCallPart = (
               {});
 
     return showToolName ? (
-        <div className="space-y-1">
+        <div className="flex flex-col gap-1">
             <div className="text-xs font-semibold">{name}</div>
             {renderSummaryToolArguments(argumentsValue)}
         </div>
@@ -398,7 +397,7 @@ const renderSummaryToolResultPart = (
               "-");
 
     return showToolName ? (
-        <div className="space-y-1">
+        <div className="flex flex-col gap-1">
             <div className="text-xs font-semibold">{name}</div>
             {renderSummaryToolResultValue(resultValue, formatted)}
         </div>
@@ -430,11 +429,11 @@ const renderSummaryMessageContent = (
     }
 
     return (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
             {parts.map((part) =>
                 formatted ? (
                     <div
-                        className="space-y-1"
+                        className="flex flex-col gap-1"
                         key={buildMessagePartKey(part)}
                     >
                         {part.type === "tool_call" ? (
@@ -455,10 +454,18 @@ const renderSummaryMessageContent = (
                                     <div className="text-muted-foreground text-xs uppercase">
                                         {part.type}
                                     </div>
-                                    {renderSummaryToolResultPart(part, true, formatted)}
+                                    {renderSummaryToolResultPart(
+                                        part,
+                                        true,
+                                        formatted,
+                                    )}
                                 </>
                             ) : (
-                                renderSummaryToolResultPart(part, false, formatted)
+                                renderSummaryToolResultPart(
+                                    part,
+                                    false,
+                                    formatted,
+                                )
                             )
                         ) : (
                             <>
@@ -471,7 +478,7 @@ const renderSummaryMessageContent = (
                     </div>
                 ) : (
                     <div
-                        className="space-y-1"
+                        className="flex flex-col gap-1"
                         key={buildMessagePartKey(part)}
                     >
                         <div className="text-muted-foreground text-xs uppercase">
@@ -510,10 +517,7 @@ export const TraceTurnSummary = ({
     const backendOverviewRowsBySpanId = useMemo(
         () =>
             new Map(
-                backendOverviewRows.map((entry) => [
-                    entry.item.span_id,
-                    entry,
-                ]),
+                backendOverviewRows.map((entry) => [entry.item.span_id, entry]),
             ),
         [backendOverviewRows],
     );
@@ -533,13 +537,7 @@ export const TraceTurnSummary = ({
                       traceEnd,
                       selectedSpanId,
                   }),
-        [
-            selectedSpanId,
-            spans,
-            traceEnd,
-            traceStart,
-            useBackendOverview,
-        ],
+        [selectedSpanId, spans, traceEnd, traceStart, useBackendOverview],
     );
     const selection = overviewModel?.selection;
     const hasSelectedSpan = selection !== undefined;
@@ -557,7 +555,7 @@ export const TraceTurnSummary = ({
         messages: TraceMessage[],
         includeToolNames: boolean,
     ): JSX.Element => (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
             {messages.map((message) => {
                 const parts = message.parts ?? [];
                 const isToolOnlyMessage =
@@ -571,7 +569,7 @@ export const TraceTurnSummary = ({
                         ));
                 return (
                     <div
-                        className="border-muted space-y-1 border-l pl-3"
+                        className="border-muted flex flex-col gap-1 border-l pl-3"
                         key={`summary-message-${buildMessageKey(message)}`}
                     >
                         {isToolOnlyMessage ? undefined : (
@@ -660,7 +658,8 @@ export const TraceTurnSummary = ({
             ? undefined
             : getStandardModelValue(selectedBackendOverviewRow.item);
     const selectedBackendReasoningEffort =
-        typeof selectedBackendOverviewRow?.item.data.reasoning_effort === "string" &&
+        typeof selectedBackendOverviewRow?.item.data.reasoning_effort ===
+            "string" &&
         selectedBackendOverviewRow.item.data.reasoning_effort.trim() !== ""
             ? selectedBackendOverviewRow.item.data.reasoning_effort
             : undefined;
@@ -684,7 +683,10 @@ export const TraceTurnSummary = ({
         [
             "Cached input",
             selectedBackendCacheReadTokens,
-            getNumberField(selectedBackendCostBreakdown, "cache_read_input_cost"),
+            getNumberField(
+                selectedBackendCostBreakdown,
+                "cache_read_input_cost",
+            ),
         ],
         [
             "Output",
@@ -696,17 +698,17 @@ export const TraceTurnSummary = ({
             (entry): entry is [string, string | number, number | undefined] =>
                 typeof entry[1] === "string" || typeof entry[1] === "number",
         )
-        .map(([label, value, cost]) => [
-            label,
-            formatTokenUsage(value, cost),
-        ] as const);
+        .map(
+            ([label, value, cost]) =>
+                [label, formatTokenUsage(value, cost)] as const,
+        );
 
     const renderSummarySection = (
         label: string | undefined,
         messages: TraceMessage[],
         emptyLabel: string,
     ): JSX.Element => (
-        <section className="space-y-2">
+        <section className="flex flex-col gap-2">
             {label !== undefined && label.trim() !== "" ? (
                 <h3 className="text-xs font-semibold uppercase">{label}</h3>
             ) : undefined}
@@ -720,11 +722,17 @@ export const TraceTurnSummary = ({
         </section>
     );
 
-    const selectedBackendHeaderRows: { label: string; value: string | number }[] =
+    const selectedBackendHeaderRows: {
+        label: string;
+        value: string | number;
+    }[] =
         selectedBackendOverviewRow === undefined
             ? []
             : [
-                  { label: "Step", value: selectedBackendOverviewRow.item.title },
+                  {
+                      label: "Step",
+                      value: selectedBackendOverviewRow.item.title,
+                  },
                   ...(selectedBackendModel === undefined
                       ? []
                       : [{ label: "Model", value: selectedBackendModel }]),
@@ -736,7 +744,10 @@ export const TraceTurnSummary = ({
                                 value: selectedBackendReasoningEffort,
                             },
                         ]),
-                  { label: "Duration", value: selectedBackendOverviewRow.value },
+                  {
+                      label: "Duration",
+                      value: selectedBackendOverviewRow.value,
+                  },
                   ...(selectedBackendTotalCost === undefined
                       ? []
                       : [
@@ -764,7 +775,8 @@ export const TraceTurnSummary = ({
                       ? [
                             {
                                 label: "Status",
-                                value: selectedBackendOverviewRow.item.status_code,
+                                value: selectedBackendOverviewRow.item
+                                    .status_code,
                             },
                         ]
                       : []),
@@ -821,7 +833,7 @@ export const TraceTurnSummary = ({
                 Select a trace step to view projected details.
             </div>
         ) : (
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
                 <TraceOutcomeBadge
                     failedResultCount={getAggregateFailedResultCount(
                         selectedBackendOverviewRow.item,
@@ -836,9 +848,9 @@ export const TraceTurnSummary = ({
         );
 
     const fallbackSummaryDetails = (
-        <div className="space-y-4">
+        <div className="flex flex-col gap-4">
             {hasSelectedSpan ? (
-                <div className="space-y-1 text-xs">
+                <div className="flex flex-col gap-1 text-xs">
                     {headerRows.map((entry) => (
                         <div
                             className="grid grid-cols-[140px_1fr] items-center gap-x-3"
@@ -858,7 +870,7 @@ export const TraceTurnSummary = ({
             )}
             {hasSelectedSpan ? (
                 hasSummaryContent ? (
-                    <div className="space-y-4 text-sm">
+                    <div className="flex flex-col gap-4 text-sm">
                         {systemInstructions !== undefined &&
                         systemInstructions.trim() !== ""
                             ? renderSummarySection(

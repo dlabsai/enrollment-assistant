@@ -59,8 +59,8 @@ from app.rag.pipeline import (
     RagPipelineAlreadyRunningError,
     RagPipelineCancellationRequestedError,
     RagPipelineProgressSnapshot,
-    rag_pipeline_lock_is_held,
     run_rag_sync_pipeline,
+    try_acquire_rag_pipeline_lock,
 )
 from app.rag.training_materials.urls import (
     training_material_demo_url_from_url,
@@ -322,7 +322,8 @@ class RagBuildJobListOut(PageOut[RagBuildJobSummaryOut]):
 class EvalRagCopyOut(BaseModel):
     documents: int
     chunks: int
-    guardrail_registries: int
+    url_guardrail_registries: int
+    sensitive_input_registries: int
     document_exclusions: int
 
 
@@ -497,7 +498,8 @@ def _to_eval_rag_copy_out(result: EvalRagCopyResult) -> EvalRagCopyOut:
     return EvalRagCopyOut(
         documents=result.documents,
         chunks=result.chunks,
-        guardrail_registries=result.guardrail_registries,
+        url_guardrail_registries=result.url_guardrail_registries,
+        sensitive_input_registries=result.sensitive_input_registries,
         document_exclusions=result.document_exclusions,
     )
 
@@ -523,12 +525,19 @@ def _format_eval_rag_copy_result_message(result: EvalRagCopyResult) -> str:
     exclusion_count = _format_count_label(
         result.document_exclusions, singular="document exclusion", plural="document exclusions"
     )
-    registry_count = _format_count_label(
-        result.guardrail_registries, singular="guardrail registry", plural="guardrail registries"
+    url_registry_count = _format_count_label(
+        result.url_guardrail_registries,
+        singular="URL guardrail registry",
+        plural="URL guardrail registries",
+    )
+    sensitive_input_registry_count = _format_count_label(
+        result.sensitive_input_registries,
+        singular="sensitive-input registry",
+        plural="sensitive-input registries",
     )
     return (
-        f"Eval KB synced: {document_count}, {chunk_count}, "
-        f"{exclusion_count}, and {registry_count} copied."
+        f"Eval KB synced: {document_count}, {chunk_count}, {exclusion_count}, "
+        f"{url_registry_count}, and {sensitive_input_registry_count} copied."
     )
 
 
@@ -942,7 +951,7 @@ async def list_rag_build_jobs(
         "deleted_count": total_deleted_expr,
     }
     sort_expr = sort_expr_map[sort_by]
-    order_by = desc(sort_expr).nullslast() if descending else asc(sort_expr).nullslast()
+    order_by = sort_expr.desc().nullslast() if descending else sort_expr.asc().nullslast()
 
     rows = (
         await session.execute(
@@ -1746,12 +1755,18 @@ async def stream_eval_rag_copy_from_runtime(
 
 @router.post("/build/cancel", response_model=RagBuildCancelOut)
 async def cancel_rag_build(_current_user: RagBuildAccessUser) -> RagBuildCancelOut:
-    job_id = await request_active_manual_rag_build_cancellation()
-    if job_id is None:
-        raise HTTPException(status_code=404, detail="No manual RAG build is running")
+    lock = await try_acquire_rag_pipeline_lock(job_name="cancel_rag_build")
+    try:
+        job_id = await request_active_manual_rag_build_cancellation()
+        if job_id is None:
+            raise HTTPException(status_code=404, detail="No manual RAG build is running")
 
-    await publish_rag_build_notification("status", {"job_id": str(job_id), "status": "cancelling"})
-    if not await rag_pipeline_lock_is_held():
+        await publish_rag_build_notification(
+            "status", {"job_id": str(job_id), "status": "cancelling"}
+        )
+        if lock is None:
+            return RagBuildCancelOut(job_id=job_id, status="cancelling")
+
         await finish_rag_build_job(
             job_id, status="cancelled", error_message="RAG build was cancelled"
         )
@@ -1759,8 +1774,9 @@ async def cancel_rag_build(_current_user: RagBuildAccessUser) -> RagBuildCancelO
             "status", {"job_id": str(job_id), "status": "cancelled"}
         )
         return RagBuildCancelOut(job_id=job_id, status="cancelled")
-
-    return RagBuildCancelOut(job_id=job_id, status="cancelling")
+    finally:
+        if lock is not None:
+            await lock.release()
 
 
 @router.post("/build/stream", response_class=StreamingResponse)

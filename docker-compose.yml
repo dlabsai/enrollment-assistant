@@ -17,7 +17,7 @@ services:
       - POSTGRES_USER=${POSTGRES_USER?Variable not set}
       - POSTGRES_DB=${POSTGRES_DB?Variable not set}
     ports:
-      - 5432:5432
+      - 127.0.0.1:5432:5432
     volumes:
       - postgres-data:/var/lib/postgresql
 
@@ -137,21 +137,21 @@ services:
       - ./backend/app/chat/rag_data:/app/app/chat/rag_data
 
   frontend-install:
-    image: node:20
+    image: node:24
     restart: "no"
     working_dir: /app
     environment:
       - HOME=/tmp
       - NPM_CONFIG_PREFIX=/tmp/.npm-global
       - CI=true
-    command: sh -c "export PATH=/tmp/.npm-global/bin:$${PATH} && npm install -g pnpm@10.28.0 && pnpm install --frozen-lockfile"
+    command: sh -c "export PATH=/tmp/.npm-global/bin:$${PATH} && npm install -g pnpm@12.15.0 && pnpm install --frozen-lockfile"
     volumes:
       - ./frontend:/app
       - frontend-node-modules:/app/node_modules
       - frontend-pnpm-store:/app/.pnpm-store
 
   frontend-public:
-    image: node:20
+    image: node:24
     restart: "no"
     working_dir: /app
     environment:
@@ -159,7 +159,7 @@ services:
       - NPM_CONFIG_PREFIX=/tmp/.npm-global
       - CI=true
       - VITE_API_URL=${VITE_API_URL:-http://localhost:8000/api}
-    command: sh -c "export PATH=/tmp/.npm-global/bin:$${PATH} && npm install -g pnpm@10.28.0 && pnpm --filter @va/app-public dev-local"
+    command: sh -c "export PATH=/tmp/.npm-global/bin:$${PATH} && npm install -g pnpm@12.15.0 && pnpm --filter @va/app-public dev-local"
     depends_on:
       backend:
         condition: service_started
@@ -172,7 +172,7 @@ services:
       - frontend-node-modules:/app/node_modules
 
   frontend-internal:
-    image: node:20
+    image: node:24
     restart: "no"
     working_dir: /app
     environment:
@@ -180,7 +180,7 @@ services:
       - NPM_CONFIG_PREFIX=/tmp/.npm-global
       - CI=true
       - VITE_API_URL=${VITE_API_URL:-http://localhost:8000/api}
-    command: sh -c "export PATH=/tmp/.npm-global/bin:$${PATH} && npm install -g pnpm@10.28.0 && pnpm --filter @va/app-internal dev-local"
+    command: sh -c "export PATH=/tmp/.npm-global/bin:$${PATH} && npm install -g pnpm@12.15.0 && pnpm --filter @va/app-internal dev-local"
     depends_on:
       backend:
         condition: service_started

@@ -47,10 +47,7 @@ const readStoredGutterWidth = (scope: TraceLayoutScope): number => {
     const storedValue = window.localStorage.getItem(getGutterStorageKey(scope));
     const stored = storedValue === null ? Number.NaN : Number(storedValue);
     return Number.isFinite(stored)
-        ? Math.min(
-              GUTTER_WIDTH_MAX_PX,
-              Math.max(GUTTER_WIDTH_MIN_PX, stored),
-          )
+        ? Math.min(GUTTER_WIDTH_MAX_PX, Math.max(GUTTER_WIDTH_MIN_PX, stored))
         : GUTTER_WIDTH_DEFAULT_PX;
 };
 
@@ -115,8 +112,7 @@ const getTimelineDuration = (
     for (const row of rows) {
         duration = Math.max(
             duration,
-            getFiniteDuration(row.offsetMs) +
-                getFiniteDuration(row.durationMs),
+            getFiniteDuration(row.offsetMs) + getFiniteDuration(row.durationMs),
         );
     }
     return duration;
@@ -214,7 +210,9 @@ const TraceTimelineVirtualRow = memo(
                                 isLastSibling={row.isLastSibling}
                             />
                             <span className="min-w-0 flex-1 truncate text-xs leading-4">
-                                <span className="font-semibold">{row.label}</span>
+                                <span className="font-semibold">
+                                    {row.label}
+                                </span>
                                 {row.subtitle === undefined ||
                                 row.subtitle.trim() === "" ? undefined : (
                                     <span className="text-muted-foreground text-[11px]">
@@ -275,7 +273,7 @@ const TraceTimelineVirtualRow = memo(
                             )}
                             style={{ width: `${spanLayout.widthPx}px` }}
                         />
-                        <span className="text-muted-foreground whitespace-nowrap text-xs tabular-nums">
+                        <span className="text-muted-foreground text-xs whitespace-nowrap tabular-nums">
                             {row.durationLabel}
                         </span>
                     </div>
@@ -307,18 +305,19 @@ const TraceTimelineComponent = ({
     );
     const visibleRows = useMemo(
         () =>
-            buildVisibleTraceTimelineRows(rows, collapsedSpanIds).map((row) => ({
-                ...row,
-                isCollapsed: collapsedSpanIds.has(row.id),
-            })),
+            buildVisibleTraceTimelineRows(rows, collapsedSpanIds).map(
+                (row) => ({
+                    ...row,
+                    isCollapsed: collapsedSpanIds.has(row.id),
+                }),
+            ),
         [collapsedSpanIds, rows],
     );
     const scale = useMemo(
         () => buildTraceTimelineScale(timelineDurationMs),
         [timelineDurationMs],
     );
-    const chartContentWidth =
-        scale.widthPx + TRACE_TIMELINE_END_PADDING_PX;
+    const chartContentWidth = scale.widthPx + TRACE_TIMELINE_END_PADDING_PX;
     const contentWidth = gutterWidth + chartContentWidth;
     const selectedRowIndex = useMemo(
         () => visibleRows.findIndex((row) => row.id === selectedSpanId),
@@ -332,8 +331,7 @@ const TraceTimelineComponent = ({
         getItemKey: (index) => visibleRows[index]?.id ?? index,
         getScrollElement: () => scrollRef.current,
         initialOffset:
-            HEADER_HEIGHT_PX +
-            Math.max(selectedRowIndex, 0) * ROW_HEIGHT_PX,
+            HEADER_HEIGHT_PX + Math.max(selectedRowIndex, 0) * ROW_HEIGHT_PX,
         overscan: ROW_OVERSCAN,
         paddingStart: HEADER_HEIGHT_PX,
     });
@@ -385,8 +383,7 @@ const TraceTimelineComponent = ({
         const isInitialSelection =
             previousSelectedSpanIdRef.current === undefined;
         previousSelectedSpanIdRef.current = selectedSpanId;
-        const rowTop =
-            HEADER_HEIGHT_PX + selectedRowIndex * ROW_HEIGHT_PX;
+        const rowTop = HEADER_HEIGHT_PX + selectedRowIndex * ROW_HEIGHT_PX;
         let top = scrollElement.scrollTop;
         if (isInitialSelection) {
             top =
@@ -396,10 +393,7 @@ const TraceTimelineComponent = ({
                     HEADER_HEIGHT_PX -
                     ROW_HEIGHT_PX) /
                     2;
-        } else if (
-            rowTop <
-            scrollElement.scrollTop + HEADER_HEIGHT_PX
-        ) {
+        } else if (rowTop < scrollElement.scrollTop + HEADER_HEIGHT_PX) {
             top = rowTop - HEADER_HEIGHT_PX;
         } else if (
             rowTop + ROW_HEIGHT_PX >
@@ -422,9 +416,7 @@ const TraceTimelineComponent = ({
         if (
             barStart < scrollElement.scrollLeft + REVEAL_MARGIN_PX ||
             barStart >
-                scrollElement.scrollLeft +
-                    chartViewportWidth -
-                    REVEAL_MARGIN_PX
+                scrollElement.scrollLeft + chartViewportWidth - REVEAL_MARGIN_PX
         ) {
             left = Math.max(
                 0,
@@ -499,7 +491,7 @@ const TraceTimelineComponent = ({
                                     key={tick.offsetMs}
                                     style={{ left: `${tick.leftPx}px` }}
                                 >
-                                    <span className="text-muted-foreground absolute top-1 left-2 whitespace-nowrap text-[10px] tabular-nums">
+                                    <span className="text-muted-foreground absolute top-1 left-2 text-[10px] whitespace-nowrap tabular-nums">
                                         {tick.label}
                                     </span>
                                 </div>

@@ -93,7 +93,7 @@ export const VersionDetailView = (): JSX.Element | undefined => {
                 className={
                     fillHeight
                         ? "flex h-full min-h-0 flex-col p-3"
-                        : "space-y-6 p-3"
+                        : "flex flex-col gap-6 p-3"
                 }
             >
                 {modifiedPrompts.map((prompt) => {

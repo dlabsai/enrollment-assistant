@@ -34,7 +34,7 @@ Built by [DLabs.AI](https://dlabs.ai).
 - Compliance Screenings for manual and nightly transcript review against immutable institution-owned instructions, with message-linked AI flags, complete request-time Chat context, and revisioned Confirm/Dismiss decisions. AI results are review aids, not legal judgments or certification.
 - Knowledge base with website, catalog, and internal training-material content.
 - Public chat excludes internal training materials.
-- Knowledge-base viewer with phrase search, full-text search, similarity search, chunks, and tree views.
+- Resources browser with folder and list views, plus developer retrieval and chunk diagnostics with phrase, full-text, and similarity search.
 - Knowledge-base build controls for incremental builds, force rebuilds, live progress, logs, resume, cancellation, and copying the runtime knowledge base into the eval database.
 - Knowledge-base build jobs with status and trigger filters, source statistics, and new, changed, and deleted document details.
 - Knowledge-base controls for content visibility, folder views, and exclusion audit events.
@@ -65,7 +65,7 @@ Built by [DLabs.AI](https://dlabs.ai).
 
 The internal app uses user, admin, and dev groups, plus per-user overrides, to control:
 
-- Page access for Chats, Investigations, Messages, Compliance Screenings, Instructions editor, Traces, KB Builder, KB Viewer, KB Controls, Access Controls, Usage, Chat Analytics/Quality, Adoption, Public Analytics, Evals, and Settings.
+- Page access for Chats, Investigations, Messages, Compliance Screenings, Instructions editor, Traces, KB Builder, Resources, Access Controls, Usage, Chat Analytics/Quality, Adoption, Public Analytics, Evals, and Settings.
 - Compliance instruction editing separately from screening/review access; both reuse existing Chats owner scopes and default to developers.
 - Chat actions and diagnostics, including regenerate, activity timeline, trace links, model selection, generation timing tooltip, assistant-message sources, tool details, per-response cost, and guardrails-failure details.
 - Review scope for conversations owned by the current user, admissions employees, admins, and devs.

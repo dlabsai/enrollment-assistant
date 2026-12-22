@@ -13,4 +13,3 @@ export const parsePassThreshold = (value: string, fallback: number): number => {
     }
     return parsed;
 };
-

@@ -10,7 +10,8 @@ import type { FlagDetail } from "../src/compliance/types";
 
 const timestamp = "2026-09-01T12:00:00Z";
 const evidence = String.raw`Admission is **guaranteed** for A &amp; B and \*all\* applicants.`;
-const visibleEvidence = "Admission is guaranteed for A & B and *all* applicants.";
+const visibleEvidence =
+    "Admission is guaranteed for A & B and *all* applicants.";
 const sameRenderedText = String.raw`Admission is **guaranteed** for A & B and \*all\* applicants.`;
 const highlightedText = (root: ParentNode): string =>
     [...root.querySelectorAll("mark[data-exact-highlight]")]

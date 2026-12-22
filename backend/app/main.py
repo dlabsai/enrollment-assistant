@@ -38,12 +38,24 @@ _TEAMS_FRAME_ANCESTORS = (
     "https://outlook-sdf.office.com "
     "https://outlook-sdf.office365.com"
 )
+_IMAGE_SOURCES = "'self' data: blob: https://models.dev"
 
 
 def custom_generate_unique_id(route: APIRoute) -> str:
     if route.tags:
         return f"{route.tags[0]}-{route.name}"
     return route.name
+
+
+def add_cors_middleware(application: FastAPI) -> None:
+    application.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.ALL_CORS_ORIGINS,
+        allow_origin_regex=settings.BACKEND_CORS_ORIGIN_REGEX or None,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
 
 @asynccontextmanager
@@ -92,19 +104,12 @@ async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
 app = FastAPI(
     title=settings.PROJECT_NAME,
     lifespan=lifespan,
-    openapi_url=f"{settings.API_STR}/openapi.json",
+    # The schema and its /docs and /redoc UIs map every endpoint; serve them only locally.
+    openapi_url=f"{settings.API_STR}/openapi.json" if settings.ENVIRONMENT == "local" else None,
     generate_unique_id_function=custom_generate_unique_id,
 )
 app.add_middleware(DatabaseObservabilityMiddleware)
-
-if settings.ALL_CORS_ORIGINS:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.ALL_CORS_ORIGINS,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+add_cors_middleware(app)
 
 
 def prevent_user_settings_caching(request: Request, response: Response) -> None:
@@ -113,28 +118,45 @@ def prevent_user_settings_caching(request: Request, response: Response) -> None:
         response.headers["Cache-Control"] = "no-store"
 
 
+def _security_headers() -> dict[str, str]:
+    frame_ancestors = _TEAMS_FRAME_ANCESTORS if settings.TEAMS_SSO_ENABLED else "'self'"
+    headers = {
+        # img-src stops rendered model output from sending data out through image URLs.
+        "Content-Security-Policy": (
+            f"frame-ancestors {frame_ancestors}; img-src {_IMAGE_SOURCES}; "
+            "object-src 'none'; base-uri 'self'"
+        ),
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "strict-origin-when-cross-origin",
+    }
+    if settings.ENVIRONMENT != "local":
+        headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return headers
+
+
 @app.middleware("http")
 async def add_response_headers(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
     response = await call_next(request)
     prevent_user_settings_caching(request, response)
-    if settings.TEAMS_SSO_ENABLED and "Content-Security-Policy" not in response.headers:
-        response.headers["Content-Security-Policy"] = f"frame-ancestors {_TEAMS_FRAME_ANCESTORS};"
+    response.headers.update(_security_headers())
     return response
 
 
 @app.exception_handler(Exception)
-async def exception_handler(request: Request, exception: Exception) -> JSONResponse:
-    # TODO: don't expose exception details in production
+async def exception_handler(request: Request, _exception: Exception) -> JSONResponse:
+    # Starlette re-raises after this handler, so the server still logs the traceback.
     response = JSONResponse(
-        {"error": str(exception)}, status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
+        {"detail": "Internal Server Error"}, status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
     )
 
     request_origin = request.headers.get("origin", "")
     if "*" in settings.ALL_CORS_ORIGINS:
         response.headers["Access-Control-Allow-Origin"] = "*"
-    elif request_origin in settings.ALL_CORS_ORIGINS:
+    elif request_origin in settings.ALL_CORS_ORIGINS or settings.matches_cors_origin_regex(
+        request_origin
+    ):
         response.headers["Access-Control-Allow-Origin"] = request_origin
 
     # Unhandled errors are rendered outside the normal response-header middleware.

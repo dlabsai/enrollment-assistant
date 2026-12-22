@@ -16,7 +16,7 @@ import {
 } from "@va/shared/components/ui/tooltip";
 import { cn } from "@va/shared/lib/utils";
 import { ShieldAlert } from "lucide-react";
-import { type JSX,useState } from "react";
+import { type JSX, useState } from "react";
 
 import type { Message, MessageGuardrailsFailure } from "../types";
 
@@ -31,9 +31,15 @@ const GuardrailsTextContent = ({
     text: string;
 }): JSX.Element => {
     if (formatted) {
-        return <Streamdown className="max-w-none break-words text-xs">{text}</Streamdown>;
+        return (
+            <Streamdown className="max-w-none text-xs break-words">
+                {text}
+            </Streamdown>
+        );
     }
-    return <div className="text-xs break-words whitespace-pre-wrap">{text}</div>;
+    return (
+        <div className="text-xs break-words whitespace-pre-wrap">{text}</div>
+    );
 };
 
 const GuardrailsFailureCard = ({
@@ -49,20 +55,25 @@ const GuardrailsFailureCard = ({
     const invalidUrls = failure.invalidUrls ?? [];
 
     return (
-        <div className="space-y-3 rounded-lg border p-3">
-            <div className="text-sm font-medium">Failed attempt {index + 1}</div>
+        <div className="flex flex-col gap-3 rounded-lg border p-3">
+            <div className="text-sm font-medium">
+                Failed attempt {index + 1}
+            </div>
             {feedback === undefined || feedback.trim() === "" ? undefined : (
-                <div className="space-y-1">
+                <div className="flex flex-col gap-1">
                     <div className="text-muted-foreground text-xs font-medium">
                         LLM guardrails feedback
                     </div>
                     <div className="bg-muted/60 rounded-md p-2">
-                        <GuardrailsTextContent formatted={formatted} text={feedback} />
+                        <GuardrailsTextContent
+                            formatted={formatted}
+                            text={feedback}
+                        />
                     </div>
                 </div>
             )}
             {invalidUrls.length > 0 ? (
-                <div className="space-y-1">
+                <div className="flex flex-col gap-1">
                     <div className="text-muted-foreground text-xs font-medium">
                         Invalid URLs
                     </div>
@@ -73,7 +84,7 @@ const GuardrailsFailureCard = ({
                     </ul>
                 </div>
             ) : undefined}
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
                 <div className="text-muted-foreground text-xs font-medium">
                     Response that failed
                 </div>
@@ -121,13 +132,14 @@ export const GuardrailsFooter = ({
                                         aria-label="Show guardrails failures"
                                         className={cn(
                                             "rounded-full",
-                                            blocked && "text-destructive hover:text-destructive",
+                                            blocked &&
+                                                "text-destructive hover:text-destructive",
                                         )}
                                         size="icon-sm"
                                         type="button"
                                         variant="ghost"
                                     >
-                                        <ShieldAlert className="size-4" />
+                                        <ShieldAlert />
                                     </Button>
                                 }
                             />
@@ -155,7 +167,7 @@ export const GuardrailsFooter = ({
                         {formatted ? "Formatted" : "Plain"}
                     </Toggle>
                 </div>
-                <div className="space-y-3 pr-1">
+                <div className="flex flex-col gap-3 pr-1">
                     {message.guardrailsFailures.map((failure, index) => (
                         <GuardrailsFailureCard
                             failure={failure}

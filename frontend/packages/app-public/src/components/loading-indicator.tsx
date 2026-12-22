@@ -10,21 +10,7 @@ export const LoadingIndicator = ({
     isVisible,
     onTextShow,
     messages,
-    activityItems,
-    activityLog,
-    variant = "default",
-    showHeader,
-    forceOpenReasoning,
-    showEmptyState,
 }: LoadingIndicatorProps): JSX.Element | undefined => {
-    void activityItems;
-    void activityLog;
-    void showHeader;
-    void forceOpenReasoning;
-    void showEmptyState;
-    void variant;
-    void variant;
-
     const resolvedMessages = messages ?? DEFAULT_LOADING_MESSAGES;
     const hasMessages = resolvedMessages.length > 0;
 

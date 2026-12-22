@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import desc, select
 
 from app.api.deps import SessionDep
+from app.core.config import settings
 from app.models import Conversation, PublicChatContact
 from app.utils import current_time_utc
 
@@ -101,6 +102,8 @@ async def _find_contact_for_update(
 
 @router.post("", response_model=PublicChatContactOut)
 async def submit_public_chat_contact(data: PublicChatContactIn, session: SessionDep) -> Any:
+    if not settings.PUBLIC_CHAT_ENABLED:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
     if data.conversation_id is not None:
         await _get_public_conversation(session, data.conversation_id)
 

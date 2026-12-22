@@ -31,7 +31,13 @@ async def fail_stale_generation_attempts(
             ChatGenerationAttempt.status == GENERATION_ATTEMPT_PENDING,
             ChatGenerationAttempt.created_at < current_time_utc() - stale_after,
         )
-        .values(status=GENERATION_ATTEMPT_FAILED)
+        .values(
+            status=GENERATION_ATTEMPT_FAILED,
+            active_agent_stage=None,
+            active_agent_iteration=None,
+            active_agent_started_at=None,
+            activity_events=None,
+        )
         .returning(ChatGenerationAttempt.id)
     )
     failed_count = len(result.all())

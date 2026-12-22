@@ -45,7 +45,17 @@ import {
     createLatestRequestCoordinator,
     type LatestRequestCoordinator,
 } from "./conversation-tree";
-import { reconcileGenerationAttempt } from "./generation-attempt";
+import {
+    buildGenerationActivityUpdate,
+    buildObservedGenerationActivity,
+    GENERATION_AGENT_STAGE_LABELS,
+    getGenerationActivityId,
+} from "./generation-activity";
+import {
+    type GenerationAttemptRecord,
+    observeGenerationAttemptUntilSettled,
+    reconcileGenerationAttempt,
+} from "./generation-attempt";
 import { mapServerGuardrailsFailures } from "./guardrails";
 import {
     createMessageRetryRequest,
@@ -56,6 +66,14 @@ import {
     recordPrimaryMessageStreamOutcome,
 } from "./message-stream-lifecycle";
 import {
+    bindPendingGenerationSnapshotToConversation,
+    loadPendingGenerationBootstrap,
+    loadPendingGenerationSnapshot,
+    removePendingGenerationSnapshot,
+    removePendingGenerationSnapshotsForConversation,
+    savePendingGenerationSnapshot,
+} from "./pending-generation-snapshot";
+import {
     buildActivityLogFromTrace,
     mergeActivityLogWithStoredToolCalls,
 } from "./trace-activity";
@@ -63,6 +81,14 @@ import {
 interface ConversationTreeResult {
     tree?: ConversationTreeState;
     error?: string;
+}
+
+export interface SensitiveInputReview {
+    message: string;
+    detectedCategories: string[];
+    redactionCount: number;
+    modelOverrides?: ModelOverrides;
+    options: MessageSendOptions;
 }
 
 interface ChatState {
@@ -83,6 +109,7 @@ interface ChatState {
     abortControllers: Map<string, AbortController>;
 
     drafts: Map<string, string>;
+    sensitiveInputReviews: Map<string, SensitiveInputReview>;
     activityLogCounter: number;
 }
 
@@ -92,6 +119,11 @@ type CurrentChatSelectorState = Pick<ChatState, "chats" | "currentChatId">;
 
 type CurrentDraftSelectorState = Pick<ChatState, "drafts" | "currentChatId">;
 
+type CurrentSensitiveInputReviewSelectorState = Pick<
+    ChatState,
+    "sensitiveInputReviews" | "currentChatId"
+>;
+
 export interface ChatActions {
     loadChats: () => Promise<void>;
 
@@ -100,7 +132,18 @@ export interface ChatActions {
     setActiveBranch: (chatId: string, messageId: string) => Promise<void>;
     clearCurrentChat: () => void;
     abortChat: (chatId?: string) => void;
+    restorePendingGeneration: (signal: AbortSignal) => Promise<void>;
+    observePendingGeneration: (
+        chatId: string,
+        generationAttemptId: string,
+        signal: AbortSignal,
+    ) => Promise<void>;
 
+    sendDraftMessage: (
+        content: string,
+        modelOverrides?: ModelOverrides,
+        options?: MessageSendOptions,
+    ) => Promise<void>;
     sendMessage: (
         content: string,
         modelOverrides?: ModelOverrides,
@@ -117,6 +160,7 @@ export interface ChatActions {
     markCurrentAsRead: () => void;
 
     setDraft: (chatId: string | undefined, draft: string) => void;
+    dismissSensitiveInputReview: (chatId: string | undefined) => void;
 
     updateChat: (id: string, updater: (chat: Chat) => Chat) => void;
 
@@ -144,62 +188,20 @@ const generateTempId = (): string => `__temp_${nanoid(7)}`;
 
 const getDraftKey = (chatId?: string): string => chatId ?? "__new__";
 
-const truncate = (text: string, length: number): string => {
-    if (text.length <= length) {
+const CHAT_PREVIEW_LENGTH = 50;
+
+const truncate = (text: string): string => {
+    if (text.length <= CHAT_PREVIEW_LENGTH) {
         return text;
     }
-    return `${text.slice(0, length)}...`;
-};
-
-type AgentStage = "chatbot" | "guardrails" | "investigation";
-
-type AgentStageStatus = "start" | "end" | "error";
-
-type ToolCallStatus = "start" | "end" | "error";
-
-const AGENT_STAGE_LABELS: Record<AgentStage, string> = {
-    chatbot: "Chatbot agent",
-    guardrails: "Guardrails agent",
-    investigation: "Investigation agent",
+    return `${text.slice(0, CHAT_PREVIEW_LENGTH)}...`;
 };
 
 const MIN_TOOL_ACTIVITY_MS = 800;
 
-const toActivityStatus = (
-    status: AgentStageStatus | ToolCallStatus,
-): LoadingActivityItem["status"] => {
-    switch (status) {
-        case "start": {
-            return "in_progress";
-        }
-        case "end": {
-            return "complete";
-        }
-        default: {
-            return "error";
-        }
-    }
-};
-
-const toToolState = (
-    status: ToolCallStatus,
-    hasError: boolean,
-): LoadingActivityItem["toolState"] => {
-    if (status === "start") {
-        return "input-available";
-    }
-    if (status === "error" || hasError) {
-        return "output-error";
-    }
-    return "output-available";
-};
-
 const GENERATION_FAILED_MESSAGE = "The response could not be completed.";
 const UNKNOWN_RESPONSE_OUTCOME_MESSAGE =
     "The response status could not be confirmed. Refresh the conversation before trying again.";
-const GENERATION_PENDING_MESSAGE =
-    "The response is still being processed. Refresh the conversation to check again.";
-
 const createErrorMessage = (
     content: string,
     retryRequest?: MessageRetryRequest,
@@ -339,6 +341,11 @@ export const selectCurrentChat = (
 export const selectCurrentDraft = (state: CurrentDraftSelectorState): string =>
     state.drafts.get(getDraftKey(state.currentChatId)) ?? "";
 
+export const selectCurrentSensitiveInputReview = (
+    state: CurrentSensitiveInputReviewSelectorState,
+): SensitiveInputReview | undefined =>
+    state.sensitiveInputReviews.get(getDraftKey(state.currentChatId));
+
 export const selectIsCurrentLoading = (
     state: CurrentChatSelectorState,
 ): boolean => {
@@ -370,6 +377,7 @@ const createInitialChatState = (): ChatState => ({
     currentSummary: undefined,
     abortControllers: new Map(),
     drafts: new Map(),
+    sensitiveInputReviews: new Map(),
     activityLogCounter: 0,
 });
 
@@ -463,19 +471,47 @@ const createChatActions = (
         }
     };
 
+    const applyObservedGenerationActivity = (
+        chatId: string,
+        attempt: GenerationAttemptRecord,
+    ): void => {
+        const observed = buildObservedGenerationActivity(attempt);
+        get().updateChat(chatId, (chat) => ({
+            ...chat,
+            loadingActivity: observed.activityItems,
+            loadingActivityLog: observed.activityLog,
+        }));
+    };
+
     const applyChatDetail = (
         chatId: string,
         detail: ChatDetailResponse,
     ): void => {
         const converted = convertServerMessages(detail);
-        const hasPendingGeneration =
-            detail.has_pending_generation_attempt === true;
-        const messages = hasPendingGeneration
-            ? [
-                  ...converted.messages,
-                  createErrorMessage(GENERATION_PENDING_MESSAGE),
-              ]
-            : converted.messages;
+        const pendingGenerationAttemptId =
+            detail.pending_generation_attempt_id ?? undefined;
+        const hasPendingGeneration = pendingGenerationAttemptId !== undefined;
+        removePendingGenerationSnapshotsForConversation(
+            chatId,
+            pendingGenerationAttemptId,
+        );
+        const pendingSnapshot =
+            pendingGenerationAttemptId === undefined
+                ? undefined
+                : loadPendingGenerationSnapshot(pendingGenerationAttemptId);
+        const restoredMessages =
+            pendingSnapshot === undefined || pendingSnapshot.isRegeneration
+                ? converted.messages
+                : [
+                      ...converted.messages,
+                      {
+                          id: `pending-user-${pendingGenerationAttemptId}`,
+                          role: "user" as const,
+                          content: pendingSnapshot.content,
+                          createdAt: pendingSnapshot.createdAt,
+                          parentId: pendingSnapshot.parentMessageId,
+                      },
+                  ];
 
         const nextMessageFeedback = new Map(get().messageFeedback);
         for (const message of detail.messages) {
@@ -501,10 +537,11 @@ const createChatActions = (
                 detail.investigation_source_message_id ?? undefined,
             investigationSourceFeedbackId:
                 detail.investigation_source_feedback_id ?? undefined,
-            messages,
+            messages: restoredMessages,
             parentMessageId: converted.parentMessageId,
             hasPendingGeneration,
-            isLoading: false,
+            pendingGenerationAttemptId,
+            isLoading: hasPendingGeneration,
             hasUnread: false,
             loadingActivity: [],
             loadingActivityLog: [],
@@ -678,6 +715,164 @@ const createChatActions = (
             }));
         },
 
+        restorePendingGeneration: async (
+            signal: AbortSignal,
+        ): Promise<void> => {
+            const bootstrap = loadPendingGenerationBootstrap(collectionKind);
+            if (bootstrap === undefined || signal.aborted) {
+                return;
+            }
+
+            const { generationAttemptId } = bootstrap;
+            const reconciliation = await reconcileGenerationAttempt(
+                async () => fetchGenerationAttempt(api, generationAttemptId),
+                async (conversationId, assistantMessageId) =>
+                    fetchChatDetail(api, conversationId, {
+                        source: authorSource,
+                        targetMessageId: assistantMessageId,
+                    }),
+            );
+            if (signal.aborted) {
+                return;
+            }
+            if (reconciliation.status === "unavailable") {
+                logger.debug(
+                    "Could not restore pending generation",
+                    reconciliation.error,
+                );
+                return;
+            }
+
+            const chatId = reconciliation.conversationId;
+            bindPendingGenerationSnapshotToConversation(
+                generationAttemptId,
+                chatId,
+            );
+
+            let detail: ChatDetailResponse;
+            try {
+                detail =
+                    reconciliation.status === "recovered"
+                        ? reconciliation.detail
+                        : await fetchChatDetail(api, chatId, {
+                              source: authorSource,
+                          });
+            } catch (error) {
+                logger.debug(
+                    "Could not load restored generation conversation",
+                    error,
+                );
+                return;
+            }
+
+            if (signal.aborted) {
+                return;
+            }
+            set({ currentChatId: chatId });
+            applyChatDetail(chatId, detail);
+            if (reconciliation.status === "retryable") {
+                removePendingGenerationSnapshot(generationAttemptId);
+                get().updateChat(chatId, (chat) => ({
+                    ...chat,
+                    messages: [
+                        ...chat.messages,
+                        createErrorMessage(GENERATION_FAILED_MESSAGE),
+                    ],
+                    hasPendingGeneration: false,
+                    pendingGenerationAttemptId: undefined,
+                    isLoading: false,
+                }));
+            } else if (reconciliation.status === "pending") {
+                const chat = get().chats.get(chatId);
+                if (chat?.pendingGenerationAttemptId === generationAttemptId) {
+                    applyObservedGenerationActivity(
+                        chatId,
+                        reconciliation.attempt,
+                    );
+                }
+            }
+            void get().loadConversationTree(chatId);
+        },
+
+        observePendingGeneration: async (
+            chatId: string,
+            generationAttemptId: string,
+            signal: AbortSignal,
+        ): Promise<void> => {
+            const isCurrentAttempt = (): boolean => {
+                const chat = get().chats.get(chatId);
+                return (
+                    !signal.aborted &&
+                    chat?.hasPendingGeneration === true &&
+                    chat.pendingGenerationAttemptId === generationAttemptId
+                );
+            };
+            const observation = await observeGenerationAttemptUntilSettled(
+                async () => fetchGenerationAttempt(api, generationAttemptId),
+                async (conversationId, assistantMessageId) =>
+                    fetchChatDetail(api, conversationId, {
+                        source: authorSource,
+                        targetMessageId: assistantMessageId,
+                    }),
+                {
+                    signal,
+                    shouldContinue: isCurrentAttempt,
+                    onPending: (attempt) => {
+                        if (isCurrentAttempt()) {
+                            applyObservedGenerationActivity(chatId, attempt);
+                        }
+                    },
+                },
+            );
+            if (
+                observation.status === "cancelled" ||
+                !isCurrentAttempt() ||
+                observation.conversationId !== chatId
+            ) {
+                return;
+            }
+
+            removePendingGenerationSnapshot(generationAttemptId);
+            if (observation.status === "recovered") {
+                applyChatDetail(chatId, observation.detail);
+                void get().loadConversationTree(chatId);
+                return;
+            }
+
+            get().updateChat(chatId, (chat) => ({
+                ...chat,
+                messages: [
+                    ...chat.messages,
+                    createErrorMessage(GENERATION_FAILED_MESSAGE),
+                ],
+                hasPendingGeneration: false,
+                pendingGenerationAttemptId: undefined,
+                isLoading: false,
+                loadingActivity: [],
+                loadingActivityLog: [],
+            }));
+        },
+
+        sendDraftMessage: async (
+            content: string,
+            modelOverrides?: ModelOverrides,
+            options?: MessageSendOptions,
+        ): Promise<void> => {
+            const state = get();
+            const reviewKey = getDraftKey(state.currentChatId);
+            const review = state.sensitiveInputReviews.get(reviewKey);
+            if (review !== undefined) {
+                const nextReviews = new Map(state.sensitiveInputReviews);
+                nextReviews.delete(reviewKey);
+                set({ sensitiveInputReviews: nextReviews });
+            }
+            await get().sendMessage(
+                content,
+                review === undefined ? modelOverrides : review.modelOverrides,
+                review === undefined ? options : review.options,
+            );
+        },
+
         sendMessage: async (
             content: string,
             modelOverrides?: ModelOverrides,
@@ -691,6 +886,14 @@ const createChatActions = (
                 return;
             }
 
+            const reviewKey = getDraftKey(currentChatId);
+            const { sensitiveInputReviews } = get();
+            if (sensitiveInputReviews.has(reviewKey)) {
+                const nextReviews = new Map(sensitiveInputReviews);
+                nextReviews.delete(reviewKey);
+                set({ sensitiveInputReviews: nextReviews });
+            }
+
             const isRegeneration = options?.isRegeneration === true;
             const trimToMessageId = options?.trimToMessageId;
             const overrideParentMessageId = options?.parentMessageId;
@@ -698,6 +901,7 @@ const createChatActions = (
 
             const isNewChat = currentChatId === undefined;
             const targetId = currentChatId ?? generateTempId();
+            const originalChat = chats.get(targetId);
 
             if (isRegeneration && isNewChat) {
                 return;
@@ -713,6 +917,15 @@ const createChatActions = (
                   : overrideParentMessageId;
             const inferredParentMessageId = requestParentMessageId ?? undefined;
             const generationAttemptId = crypto.randomUUID();
+            const userMessageCreatedAt = Date.now();
+            savePendingGenerationSnapshot(generationAttemptId, {
+                collectionKind,
+                content,
+                conversationId: isNewChat ? undefined : targetId,
+                createdAt: userMessageCreatedAt,
+                isRegeneration,
+                parentMessageId: inferredParentMessageId,
+            });
             const retryRequest = createMessageRetryRequest({
                 content,
                 modelOverrides,
@@ -737,7 +950,7 @@ const createChatActions = (
                 id: optimisticUserMessageId,
                 role: "user",
                 content,
-                createdAt: Date.now(),
+                createdAt: userMessageCreatedAt,
                 parentId: inferredParentMessageId,
             };
 
@@ -746,7 +959,7 @@ const createChatActions = (
             if (isNewChat) {
                 const newChat: Chat = {
                     id: targetId,
-                    title: truncate(content, 50),
+                    title: truncate(content),
                     summary: undefined,
                     lastMessagePreview: undefined,
                     updatedAt: Date.now(),
@@ -806,6 +1019,10 @@ const createChatActions = (
                     return false;
                 }
                 realChatId = chatId;
+                bindPendingGenerationSnapshotToConversation(
+                    generationAttemptId,
+                    chatId,
+                );
 
                 if (isNewChat && chatId !== targetId) {
                     const currentChats = get().chats;
@@ -875,13 +1092,29 @@ const createChatActions = (
             ): void => {
                 const finalChatId = realChatId;
                 const errorMessage = createErrorMessage(content, retry);
+                if (!hasPendingGeneration) {
+                    removePendingGenerationSnapshot(generationAttemptId);
+                }
                 get().updateChat(finalChatId, (chat) => ({
                     ...chat,
                     messages: [...chat.messages, errorMessage],
                     isLoading: false,
                     hasPendingGeneration,
+                    pendingGenerationAttemptId: undefined,
                     loadingActivity: [],
                     hasUnread: get().currentChatId !== finalChatId,
+                }));
+            };
+
+            const markGenerationPending = (): void => {
+                const finalChatId = realChatId;
+                get().updateChat(finalChatId, (chat) => ({
+                    ...chat,
+                    isLoading: true,
+                    hasPendingGeneration: true,
+                    pendingGenerationAttemptId: generationAttemptId,
+                    loadingActivity: [],
+                    loadingActivityLog: [],
                 }));
             };
 
@@ -891,6 +1124,7 @@ const createChatActions = (
                 if (!streamRequest.isCurrent()) {
                     return;
                 }
+                removePendingGenerationSnapshot(generationAttemptId);
                 applyChatDetail(realChatId, detail);
                 clearCurrentAbortController();
                 void get().loadConversationTree(realChatId);
@@ -932,11 +1166,7 @@ const createChatActions = (
                     return;
                 }
                 if (reconciliation.status === "pending") {
-                    appendGenerationError(
-                        GENERATION_PENDING_MESSAGE,
-                        undefined,
-                        true,
-                    );
+                    markGenerationPending();
                     return;
                 }
                 logger.debug(
@@ -1046,12 +1276,63 @@ const createChatActions = (
                         draftPromptTemplates,
                     },
                     {
+                        onSensitiveInputDetected: ({
+                            message,
+                            redactedUserPrompt,
+                            detectedCategories,
+                            redactionCount,
+                        }) => {
+                            if (!streamRequest.isCurrent()) {
+                                return;
+                            }
+                            primaryOutcome = recordPrimaryMessageStreamOutcome(
+                                primaryOutcome,
+                                "sensitive_input",
+                            );
+                            removePendingGenerationSnapshot(
+                                generationAttemptId,
+                            );
+
+                            const currentState = get();
+                            const nextChats = new Map(currentState.chats);
+                            const nextDrafts = new Map(currentState.drafts);
+                            const nextReviews = new Map(
+                                currentState.sensitiveInputReviews,
+                            );
+                            const reviewKey = isNewChat
+                                ? getDraftKey()
+                                : targetId;
+                            if (isNewChat) {
+                                nextChats.delete(targetId);
+                                nextDrafts.delete(targetId);
+                            } else if (originalChat !== undefined) {
+                                nextChats.set(targetId, originalChat);
+                            }
+                            nextDrafts.set(reviewKey, redactedUserPrompt);
+                            nextReviews.set(reviewKey, {
+                                message,
+                                detectedCategories: [...detectedCategories],
+                                redactionCount,
+                                modelOverrides: retryRequest.modelOverrides,
+                                options: retryRequest.options,
+                            });
+                            set({
+                                chats: nextChats,
+                                drafts: nextDrafts,
+                                sensitiveInputReviews: nextReviews,
+                                ...(isNewChat &&
+                                currentState.currentChatId === targetId
+                                    ? { currentChatId: undefined }
+                                    : {}),
+                            });
+                            clearCurrentAbortController();
+                        },
+
                         onChatId: (chatId, chatTitle) => {
                             adoptRealChatId(chatId, chatTitle);
                         },
 
-                        onTitleUpdate: (chatId, title, stage) => {
-                            void stage;
+                        onTitleUpdate: (chatId, title) => {
                             get().updateChat(chatId, (chat) => ({
                                 ...chat,
                                 title,
@@ -1062,111 +1343,63 @@ const createChatActions = (
                             if (!streamRequest.isCurrent()) {
                                 return;
                             }
-                            const label = AGENT_STAGE_LABELS[event.stage];
+                            const activityEvent = {
+                                kind: "agent" as const,
+                                stage: event.stage,
+                                status: event.status,
+                                iteration: event.iteration,
+                                durationMs: event.durationMs,
+                                startedAtMs:
+                                    event.status === "start"
+                                        ? Date.now()
+                                        : undefined,
+                            };
                             const activityId =
-                                event.iteration === undefined
-                                    ? `agent:${event.stage}`
-                                    : `agent:${event.stage}:${event.iteration}`;
-                            const status = toActivityStatus(event.status);
-                            const existingLog = getActivityLogEntry(
-                                event.chatId,
-                                activityId,
+                                getGenerationActivityId(activityEvent);
+                            const update = buildGenerationActivityUpdate(
+                                activityEvent,
+                                getActivityItem(event.chatId, activityId),
+                                getActivityLogEntry(event.chatId, activityId),
                             );
-                            const startedAtMs =
-                                event.status === "start"
-                                    ? Date.now()
-                                    : existingLog?.startedAtMs;
-                            const durationMs =
-                                event.status === "start"
-                                    ? undefined
-                                    : (event.durationMs ??
-                                      (startedAtMs === undefined
-                                          ? undefined
-                                          : Date.now() - startedAtMs));
-
-                            upsertLoadingActivity(event.chatId, {
-                                id: activityId,
-                                label,
-                                status,
-                                kind: "agent",
-                            });
-
-                            upsertActivityLog(event.chatId, {
-                                id: activityId,
-                                label,
-                                status,
-                                kind: "agent",
-                                startedAtMs,
-                                durationMs,
-                            });
+                            upsertLoadingActivity(event.chatId, update.item);
+                            upsertActivityLog(event.chatId, update.logEntry);
                         },
 
                         onToolCall: (event) => {
                             if (!streamRequest.isCurrent()) {
                                 return;
                             }
-                            const activityId = `tool:${event.toolCallId}`;
-                            const existing = getActivityItem(
-                                event.chatId,
-                                activityId,
-                            );
-                            const label =
-                                event.toolName !== undefined &&
-                                event.toolName !== ""
-                                    ? `Using tool: ${event.toolName}`
-                                    : (existing?.label ?? "Using tool");
-                            const parentId =
-                                event.stage === undefined
-                                    ? undefined
-                                    : `agent:${event.stage}${
-                                          event.iteration === undefined
-                                              ? ""
-                                              : `:${event.iteration}`
-                                      }`;
-                            const nextStatus = toActivityStatus(event.status);
-                            const toolErrorText =
-                                event.toolErrorText ?? existing?.toolErrorText;
-                            const toolInput =
-                                event.toolInput ?? existing?.toolInput;
-                            const toolOutput =
-                                event.toolOutput ?? existing?.toolOutput;
-                            const toolName =
-                                event.toolName ?? existing?.toolName;
-                            const toolState = toToolState(
-                                event.status,
-                                Boolean(toolErrorText),
-                            );
-
-                            const nextItem: LoadingActivityItem = {
-                                id: activityId,
-                                label,
-                                status: nextStatus,
-                                parentId,
-                                kind: "tool",
-                                toolState,
-                                toolName,
-                                toolInput,
-                                toolOutput,
-                                toolErrorText,
+                            const activityEvent = {
+                                kind: "tool" as const,
+                                stage: event.stage,
+                                status: event.status,
+                                iteration: event.iteration,
+                                toolCallId: event.toolCallId,
+                                toolName: event.toolName,
+                                toolInput: event.toolInput,
+                                toolOutput: event.toolOutput,
+                                toolErrorText: event.toolErrorText,
                             };
+                            const activityId =
+                                getGenerationActivityId(activityEvent);
+                            const update = buildGenerationActivityUpdate(
+                                activityEvent,
+                                getActivityItem(event.chatId, activityId),
+                                getActivityLogEntry(event.chatId, activityId),
+                            );
 
                             const applyUpdate = (): void => {
                                 if (!streamRequest.isCurrent()) {
                                     return;
                                 }
-                                upsertLoadingActivity(event.chatId, nextItem);
-                                upsertActivityLog(event.chatId, {
-                                    id: activityId,
-                                    label,
-                                    status: nextStatus,
-                                    kind: "tool",
-                                    parentId,
-                                    toolState,
-                                    toolName,
-                                    toolInput,
-                                    toolOutput,
-                                    toolErrorText,
-                                });
+                                upsertLoadingActivity(
+                                    event.chatId,
+                                    update.item,
+                                );
+                                upsertActivityLog(
+                                    event.chatId,
+                                    update.logEntry,
+                                );
                             };
 
                             if (event.status === "start") {
@@ -1209,7 +1442,7 @@ const createChatActions = (
                             const label =
                                 event.stage === undefined
                                     ? "Reasoning"
-                                    : `${AGENT_STAGE_LABELS[event.stage]} reasoning`;
+                                    : `${GENERATION_AGENT_STAGE_LABELS[event.stage]} reasoning`;
                             const parentId =
                                 event.stage === undefined
                                     ? undefined
@@ -1289,6 +1522,9 @@ const createChatActions = (
                                 "assistant",
                             );
                             const finalChatId = realChatId;
+                            removePendingGenerationSnapshot(
+                                generationAttemptId,
+                            );
                             const activeChat = get().chats.get(finalChatId);
                             if (
                                 !isRegeneration &&
@@ -1338,11 +1574,9 @@ const createChatActions = (
                                 messages: [...chat.messages, assistantMessage],
                                 isLoading: false,
                                 hasPendingGeneration: false,
+                                pendingGenerationAttemptId: undefined,
                                 hasUnread: get().currentChatId !== finalChatId,
-                                lastMessagePreview: truncate(
-                                    messageContent,
-                                    50,
-                                ),
+                                lastMessagePreview: truncate(messageContent),
                                 parentMessageId: assistantMessageId,
                                 updatedAt: Date.now(),
                             }));
@@ -1539,13 +1773,17 @@ const createChatActions = (
 
         deleteChat: async (chatId: string): Promise<void> => {
             const { chats, currentChatId } = get();
+            const pendingGenerationAttemptId =
+                chats.get(chatId)?.pendingGenerationAttemptId;
 
             const newChats = new Map(chats);
             newChats.delete(chatId);
 
-            const { drafts } = get();
+            const { drafts, sensitiveInputReviews } = get();
             const newDrafts = new Map(drafts);
             newDrafts.delete(chatId);
+            const nextSensitiveInputReviews = new Map(sensitiveInputReviews);
+            nextSensitiveInputReviews.delete(chatId);
 
             const conversationTreeResults = new Map(
                 get().conversationTreeResults,
@@ -1557,6 +1795,7 @@ const createChatActions = (
             set({
                 chats: newChats,
                 drafts: newDrafts,
+                sensitiveInputReviews: nextSensitiveInputReviews,
                 conversationTreeResults,
             });
 
@@ -1570,6 +1809,9 @@ const createChatActions = (
 
             try {
                 await apiDeleteChat(api, chatId);
+                if (pendingGenerationAttemptId !== undefined) {
+                    removePendingGenerationSnapshot(pendingGenerationAttemptId);
+                }
             } catch (error) {
                 logger.error("Failed to delete chat:", error);
                 const oldChat = chats.get(chatId);
@@ -1639,6 +1881,21 @@ const createChatActions = (
                 nextDrafts.set(key, draft);
             }
             set({ drafts: nextDrafts });
+            // Clearing the composer abandons the reviewed submission intent.
+            if (draft === "") {
+                get().dismissSensitiveInputReview(chatId);
+            }
+        },
+
+        dismissSensitiveInputReview: (chatId: string | undefined): void => {
+            const key = getDraftKey(chatId);
+            const { sensitiveInputReviews } = get();
+            if (!sensitiveInputReviews.has(key)) {
+                return;
+            }
+            const nextReviews = new Map(sensitiveInputReviews);
+            nextReviews.delete(key);
+            set({ sensitiveInputReviews: nextReviews });
         },
 
         updateChat: (id: string, updater: (chat: Chat) => Chat): void => {

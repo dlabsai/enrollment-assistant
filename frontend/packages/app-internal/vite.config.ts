@@ -15,7 +15,7 @@ export default defineConfig(({ command, mode }): UserConfig => {
         ? rawEnvironment
         : "local";
     const outDirectory = path.resolve(
-        __dirname,
+        import.meta.dirname,
         `../../dist-internal-${normalizedEnvironment}`,
     );
     const shouldAnalyze =
@@ -25,13 +25,13 @@ export default defineConfig(({ command, mode }): UserConfig => {
         outDir: outDirectory,
         rollupOptions: {
             input: {
-                index: path.resolve(__dirname, "index.html"),
+                index: path.resolve(import.meta.dirname, "index.html"),
             },
         },
     };
 
     const nodeEnv = command === "build" ? "production" : "development";
-    const sharedRoot = path.resolve(__dirname, "../shared/src");
+    const sharedRoot = path.resolve(import.meta.dirname, "../shared/src");
 
     return {
         appType: "mpa",
@@ -49,7 +49,7 @@ export default defineConfig(({ command, mode }): UserConfig => {
         ],
         resolve: {
             alias: createSharedAliases({
-                appRoot: __dirname,
+                appRoot: import.meta.dirname,
                 sharedRoot,
             }),
         },
@@ -58,7 +58,7 @@ export default defineConfig(({ command, mode }): UserConfig => {
             __APP_FLAVOR__: JSON.stringify("internal"),
             "process.env.NODE_ENV": JSON.stringify(nodeEnv),
         },
-        publicDir: path.resolve(__dirname, "../shared/public"),
+        publicDir: path.resolve(import.meta.dirname, "../shared/public"),
         base: "/",
         ...(command === "build"
             ? {

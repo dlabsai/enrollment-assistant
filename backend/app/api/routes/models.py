@@ -1,6 +1,6 @@
 from typing import Any
 
-import httpx
+import httpx2
 from fastapi import APIRouter
 
 from app.api.deps import CurrentUser
@@ -16,17 +16,14 @@ async def list_models(_current_user: CurrentUser) -> Any:
     available_models: list[str] = []
     use_openrouter = False
 
-    for model in settings.MODELS.split(","):
-        model_name = model.strip()
-        if model_name == "":
-            continue
+    for model_name in settings.configured_models:
         if model_name == "openrouter/*":
             use_openrouter = True
         else:
             available_models.append(model_name)
 
     if use_openrouter and not _openrouter_models:
-        async with httpx.AsyncClient() as client:
+        async with httpx2.AsyncClient() as client:
             response = await client.get("https://openrouter.ai/api/v1/models")
             response.raise_for_status()
             openrouter_models = response.json()

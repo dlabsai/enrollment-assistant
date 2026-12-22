@@ -94,7 +94,7 @@ def create_judge_agent() -> Agent[None, JudgeResult]:
     )
 
 
-# Create judge agent once at module level to avoid httpx client cleanup issues
+# Create judge agent once at module level to avoid httpx2 client cleanup issues
 _judge_agent: Agent[None, JudgeResult] = create_judge_agent()
 
 

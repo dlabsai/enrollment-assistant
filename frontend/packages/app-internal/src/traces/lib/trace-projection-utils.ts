@@ -47,8 +47,12 @@ export const sortProjectedOverviewItemsForDisplay = (
         }
     }
 
-    const compareItems = (left: TraceOverviewItem, right: TraceOverviewItem): number => {
-        const startDelta = overviewItemStartMs(left) - overviewItemStartMs(right);
+    const compareItems = (
+        left: TraceOverviewItem,
+        right: TraceOverviewItem,
+    ): number => {
+        const startDelta =
+            overviewItemStartMs(left) - overviewItemStartMs(right);
         if (startDelta !== 0) {
             return startDelta;
         }
@@ -191,7 +195,9 @@ const formatSecondsValue = (value: unknown): unknown => {
     }
     if (typeof value === "string") {
         const parsed = Number(value);
-        return Number.isFinite(parsed) ? formatDurationMs(parsed * 1000) : value;
+        return Number.isFinite(parsed)
+            ? formatDurationMs(parsed * 1000)
+            : value;
     }
     if (Array.isArray(value)) {
         const formatted = value.map((entry) => formatSecondsValue(entry));
@@ -220,10 +226,16 @@ const markdownValueForProjectedDataEntry = (
     if (item.type !== "tool" || key !== "result") {
         return undefined;
     }
-    if (item.data.tool_name === "list_training_materials_tree" && typeof value === "string") {
+    if (
+        item.data.tool_name === "list_training_materials_tree" &&
+        typeof value === "string"
+    ) {
         return value;
     }
-    if (item.data.tool_name === "find_document_titles" && typeof value === "string") {
+    if (
+        item.data.tool_name === "find_document_titles" &&
+        typeof value === "string"
+    ) {
         return value;
     }
     return undefined;

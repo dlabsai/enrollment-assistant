@@ -86,7 +86,10 @@ test("a reviewer can decide a flag from its explanation", async () => {
     const title = host.querySelector('[data-slot="card-title"]');
     const categories = host.querySelector('[aria-label="Categories"]');
     assert.equal(title?.parentElement, categories?.parentElement);
-    assert.equal(title?.parentElement?.getAttribute("data-slot"), "card-header");
+    assert.equal(
+        title?.parentElement?.getAttribute("data-slot"),
+        "card-header",
+    );
     assert.match(host.textContent, /Misinformation/u);
     assert.match(host.textContent, /Regulatory Compliance/u);
     assert.match(host.textContent, new RegExp(finding.explanation, "u"));
@@ -113,7 +116,9 @@ test("a reviewer can decide a flag from its explanation", async () => {
     ]);
     assert.equal(onSaved.mock.calls.length, 1);
     assert.doesNotMatch(host.textContent, /Decision history/u);
-    const history = host.querySelector('section[aria-label="Decision history"]');
+    const history = host.querySelector(
+        'section[aria-label="Decision history"]',
+    );
     assert.ok(history);
     assert.match(history.textContent, /Confirmed/u);
     assert.match(history.textContent, /by Current lawyer/u);

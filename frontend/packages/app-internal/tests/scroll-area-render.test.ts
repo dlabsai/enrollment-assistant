@@ -1,10 +1,6 @@
 // @vitest-environment happy-dom
 import assert from "node:assert/strict";
 
-import { act, createElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, test } from "vitest";
-
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -12,6 +8,9 @@ import {
     DropdownMenuTrigger,
 } from "@va/shared/components/ui/dropdown-menu";
 import { ScrollArea } from "@va/shared/components/ui/scroll-area";
+import { act, createElement } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, test } from "vitest";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 

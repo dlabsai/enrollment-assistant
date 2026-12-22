@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.rbac import (
@@ -1221,7 +1221,11 @@ async def test_copy_eval_rag_returns_copied_counts(
     async def fake_copy_runtime_rag_to_eval_db(session: AsyncSession) -> EvalRagCopyResult:
         assert session is transactional_session
         return EvalRagCopyResult(
-            documents=3, chunks=7, guardrail_registries=2, document_exclusions=1
+            documents=3,
+            chunks=7,
+            url_guardrail_registries=2,
+            sensitive_input_registries=1,
+            document_exclusions=1,
         )
 
     monkeypatch.setattr(
@@ -1236,7 +1240,13 @@ async def test_copy_eval_rag_returns_copied_counts(
 
     assert response.status_code == 200
     assert response.json() == {
-        "copied": {"documents": 3, "chunks": 7, "guardrail_registries": 2, "document_exclusions": 1}
+        "copied": {
+            "documents": 3,
+            "chunks": 7,
+            "url_guardrail_registries": 2,
+            "sensitive_input_registries": 1,
+            "document_exclusions": 1,
+        }
     }
 
 
@@ -1273,7 +1283,11 @@ async def test_copy_eval_rag_streams_progress_logs_and_counts(
         )
         await log_callback("Copied 3/3 documents.")
         return EvalRagCopyResult(
-            documents=3, chunks=7, guardrail_registries=2, document_exclusions=1
+            documents=3,
+            chunks=7,
+            url_guardrail_registries=2,
+            sensitive_input_registries=1,
+            document_exclusions=1,
         )
 
     monkeypatch.setattr(
@@ -1296,7 +1310,7 @@ async def test_copy_eval_rag_streams_progress_logs_and_counts(
     assert 'event: log\ndata: {"stream": "stdout", "message": "Copied 3/3 documents."}' in content
     expected_result_message = (
         "Eval KB synced: 3 documents, 7 chunks, 1 document exclusion, "
-        "and 2 guardrail registries copied."
+        "2 URL guardrail registries, and 1 sensitive-input registry copied."
     )
     assert expected_result_message in content
     assert 'event: status\ndata: {"status": "complete", "exit_code": 0}' in content

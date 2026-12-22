@@ -63,7 +63,9 @@ export const FlagReview = ({
         errorMessage: "Could not load this flag.",
         retainPreviousData: true,
     });
-    const selectedIndex = rows.findIndex((candidate) => candidate.id === flagId);
+    const selectedIndex = rows.findIndex(
+        (candidate) => candidate.id === flagId,
+    );
     const previous = selectedIndex > 0 ? rows.at(selectedIndex - 1) : undefined;
     const next = selectedIndex === -1 ? undefined : rows.at(selectedIndex + 1);
     const onDecisionSaved = (): void => {
@@ -110,7 +112,8 @@ export const FlagReview = ({
                 <CardHeader className="min-h-0 flex-1 overflow-y-auto">
                     <CardTitle>Flag unavailable</CardTitle>
                     <CardDescription>
-                        Chat: {data.chat} · {formatTableTimestamp(data.message_at)}
+                        Chat: {data.chat} ·{" "}
+                        {formatTableTimestamp(data.message_at)}
                     </CardDescription>
                     <Alert variant="destructive">
                         <AlertDescription>
@@ -184,7 +187,7 @@ export const FlagReview = ({
                                     >
                                         <section
                                             aria-label="Chat"
-                                            className="h-full min-h-0 min-w-0 overflow-y-auto [scrollbar-gutter:stable]"
+                                            className="h-full min-h-0 min-w-0 [scrollbar-gutter:stable] overflow-y-auto"
                                         >
                                             <ConversationTranscript
                                                 evidence={flag?.evidence}
@@ -223,7 +226,9 @@ export const FlagReview = ({
                             ) : (
                                 <section
                                     aria-label={
-                                        flag === null ? "Unavailable flag" : "Flag"
+                                        flag === null
+                                            ? "Unavailable flag"
+                                            : "Flag"
                                     }
                                     className="h-64 w-full shrink-0 overflow-hidden px-4 py-3"
                                 >

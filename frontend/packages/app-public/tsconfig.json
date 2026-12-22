@@ -1,4 +1,10 @@
 {
+    "compilerOptions": {
+        "paths": {
+            "@va/shared/*": ["../shared/src/*"],
+            "@/*": ["./src/*"]
+        }
+    },
     "files": [],
     "references": [
         {

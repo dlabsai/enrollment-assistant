@@ -1,8 +1,7 @@
 import asyncio
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import contextmanager
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
-from unittest.mock import MagicMock
 
 import pytest
 from jinja2 import Template
@@ -34,12 +33,11 @@ from app.chat.url_guardrails_config import get_prompt_allowed_urls
 from app.core.config import settings
 from app.core.db import async_session_factory
 from app.models import Document, DocumentType, GuardrailUrlRegistry
-from app.rag import build as rag_build
 from app.rag.constants import EMBEDDING_VECTOR_DIMENSIONS
 from app.rag.source_keys import document_source_key
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncGenerator, Generator
+    from collections.abc import Generator
 
 
 @pytest.fixture(autouse=True)
@@ -72,6 +70,12 @@ def test_extract_urls_finds_http_relative_mailto_domain_and_email_variants() -> 
         "mailto:career@demo-university.example.edu",
         "career@demo-university.example.edu",
     ]
+
+
+def test_extract_urls_distinguishes_polish_abbreviation_from_m_in_domain() -> None:
+    assert extract_urls("Program obejmuje m.in. equine science.") == []
+    assert extract_urls("Use m.in for details.") == ["m.in"]
+    assert extract_urls("Use https://m.in/ for details.") == ["https://m.in/"]
 
 
 @pytest.mark.parametrize(
@@ -318,8 +322,8 @@ def test_build_blog_url_feedback_lists_all_blog_urls() -> None:
 
 
 def test_get_guardrail_url_registry_key_uses_va_scope() -> None:
-    assert get_guardrail_url_registry_key(is_internal=True) == "internal_v10"
-    assert get_guardrail_url_registry_key(is_internal=False) == "public_v10"
+    assert get_guardrail_url_registry_key(is_internal=True) == "internal_v11"
+    assert get_guardrail_url_registry_key(is_internal=False) == "public_v11"
 
 
 @pytest.mark.asyncio
@@ -831,7 +835,7 @@ async def test_refresh_guardrail_url_registries_populates_all_variants(
     ).all()
     keys = {row[0] for row in rows}
 
-    assert keys == {"internal_v10", "public_v10"}
+    assert keys == {"internal_v11", "public_v11"}
 
 
 @pytest.mark.asyncio
@@ -867,41 +871,6 @@ async def test_build_allowed_url_registry_excludes_blog_urls_even_if_present(
 
     assert "https://demo-university.example.edu/admissions" in registry
     assert "https://demo-university.example.edu/blog/article" not in registry
-
-
-@pytest.mark.asyncio
-async def test_build_search_db_refreshes_guardrail_registries_for_direct_call(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    events: list[str] = []
-
-    class DummySession:
-        async def commit(self) -> None:
-            events.append("commit")
-
-    @asynccontextmanager
-    async def fake_get_session() -> AsyncGenerator[DummySession]:
-        yield DummySession()
-
-    async def fake_refresh_guardrail_url_registries(session: DummySession) -> None:
-        assert isinstance(session, DummySession)
-        events.append("refresh")
-
-    def fake_clear_guardrail_url_registry_cache() -> None:
-        events.append("clear")
-
-    monkeypatch.setattr(rag_build, "get_session", fake_get_session)
-    monkeypatch.setattr(rag_build, "_get_document_sources", list)
-    monkeypatch.setattr(
-        rag_build, "refresh_guardrail_url_registries", fake_refresh_guardrail_url_registries
-    )
-    monkeypatch.setattr(
-        rag_build, "clear_guardrail_url_registry_cache", fake_clear_guardrail_url_registry_cache
-    )
-
-    await rag_build.build_search_db(MagicMock(), cast(Any, DummySession()), dry_run=False)
-
-    assert events == ["refresh", "commit", "clear"]
 
 
 @pytest.mark.asyncio

@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 
 import {
+    type ComponentProps,
     createElement,
     isValidElement,
-    type ComponentProps,
     type KeyboardEvent,
     type MouseEvent,
     type ReactNode,
+    type SVGProps,
 } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, test, vi } from "vitest";
@@ -15,7 +16,6 @@ import {
     ChatVolumeChart,
     TurnsVolumeChart,
 } from "../src/chat-analytics/components/chat-volume-chart";
-
 import { ChartInteractivePoint } from "../src/components/ui/chart";
 
 const state = vi.hoisted(() => ({
@@ -49,8 +49,9 @@ vi.mock("recharts", async (importOriginal) => {
                 !isValidElement<ComponentProps<typeof ChartInteractivePoint>>(
                     dot,
                 )
-            )
+            ) {
                 return null;
+            }
             return data.map((_, index) => {
                 const target = ChartInteractivePoint({
                     ...dot.props,
@@ -59,7 +60,7 @@ vi.mock("recharts", async (importOriginal) => {
                     cy: 100,
                 });
                 // The real chart's configured SVG target owns activation.
-                assert.ok(target);
+                assert.ok(isValidElement<SVGProps<SVGCircleElement>>(target));
                 state.targets.push(target.props);
                 return createElement("g", { key: index }, target);
             });

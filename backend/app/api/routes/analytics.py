@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import UTC, date, datetime, time, timedelta
+from functools import partial
 from math import ceil, floor, log10
 from typing import TYPE_CHECKING, Annotated, Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -49,6 +50,7 @@ if TYPE_CHECKING:
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 GENERATION_ATTEMPT_STALE_AFTER = timedelta(minutes=15)
+ACTIVITY_PERIOD = timedelta(hours=24)
 RESPONSE_HISTOGRAM_TARGET_BUCKETS = 12
 NICE_HISTOGRAM_MULTIPLIERS = (1.0, 2.0, 2.5, 5.0, 10.0)
 
@@ -179,7 +181,7 @@ class AdoptionSummaryOut(BaseModel):
     active_new_accounts: int
     latest_daily_active_users: int
     monthly_active_users: int
-    average_daily_active_users: float
+    average_daily_active_users: float | None
     stickiness: float
     time_granularity: TimeGranularity
     series: list[AdoptionTimeSeriesPointOut]
@@ -947,6 +949,36 @@ def _apply_adoption_account_filter(
     )
 
 
+def _apply_adoption_activity_filter(
+    base_stmt: Any,
+    *,
+    current_user: User,
+    permission_map: dict[PermissionKey, bool],
+    user_email: str | None,
+    user_group: OwnerGroup | None,
+) -> Any:
+    """Restrict a Message query to adoption-relevant Chat messages by people."""
+    statement = (
+        base_stmt.select_from(Message)
+        .join(Conversation, Conversation.id == Message.conversation_id)
+        .where(
+            Message.role == "user",
+            Conversation.is_public.is_(False),
+            Conversation.kind == "chat",
+            or_(Conversation.prompt_source.is_(None), Conversation.prompt_source != "draft"),
+            Conversation.user_id.is_not(None),
+        )
+    )
+    return apply_aggregate_owner_filter(
+        statement,
+        current_user=current_user,
+        permission_map=permission_map,
+        user_email=user_email,
+        user_group=user_group,
+        include_internal=True,
+    ).where(User.email != SCHEDULER_USER_EMAIL)
+
+
 @router.get("/adoption", response_model=AdoptionSummaryOut)
 async def get_adoption_summary(
     session: SessionDep,
@@ -982,38 +1014,27 @@ async def get_adoption_summary(
     timezone = _resolve_time_zone(browser_time_zone)
     activity_day = cast(func.timezone(timezone.key, Message.created_at), SqlDate)
     selected_activity = Message.created_at >= start if start is not None else true()
-    activity_stmt = (
+    filter_activity = partial(
+        _apply_adoption_activity_filter,
+        current_user=current_user,
+        permission_map=permission_map,
+        user_email=user_email,
+        user_group=user_group,
+    )
+    activity_stmt = filter_activity(
         select(
             activity_day.label("date"),
             Conversation.user_id.label("user_id"),
             func.bool_or(selected_activity).label("selected_activity"),
         )
-        .select_from(Message)
-        .join(Conversation, Conversation.id == Message.conversation_id)
-        .where(
-            Message.role == "user",
-            Conversation.is_public.is_(False),
-            Conversation.kind == "chat",
-            or_(Conversation.prompt_source.is_(None), Conversation.prompt_source != "draft"),
-            Conversation.user_id.is_not(None),
-            Message.created_at <= end_value,
-        )
-        .group_by(activity_day, Conversation.user_id)
-    )
+    ).where(Message.created_at <= end_value)
     if start is not None:
         first_display_day = start.astimezone(timezone).date()
         lookback_start = datetime.combine(
             first_display_day - timedelta(days=29), time.min, timezone
         )
         activity_stmt = activity_stmt.where(Message.created_at >= lookback_start)
-    activity_stmt = apply_aggregate_owner_filter(
-        activity_stmt,
-        current_user=current_user,
-        permission_map=permission_map,
-        user_email=user_email,
-        user_group=user_group,
-        include_internal=True,
-    ).where(User.email != SCHEDULER_USER_EMAIL)
+    activity_stmt = activity_stmt.group_by(activity_day, Conversation.user_id)
     activity_rows = (await session.execute(activity_stmt)).all()
 
     active_by_day: dict[date, set[str]] = {}
@@ -1037,7 +1058,6 @@ async def get_adoption_summary(
         if start is not None
         else min(min(active_by_day, default=display_end), first_account_day)
     )
-    selected_days = (display_end - display_start).days + 1
     latest_daily_active_users = selected_count_by_day.get(display_end, 0)
     latest_monthly_users: set[str] = set()
     for offset in range(30):
@@ -1057,34 +1077,39 @@ async def get_adoption_summary(
         )
         series_query_start = series_start
     series_stmt = (
-        select(
-            activity_bucket.label("date"),
-            Conversation.user_id.label("user_id"),
-            func.bool_or(Message.created_at >= series_start).label("selected_activity"),
+        filter_activity(
+            select(
+                activity_bucket.label("date"),
+                Conversation.user_id.label("user_id"),
+                func.bool_or(Message.created_at >= series_start).label("selected_activity"),
+            )
         )
-        .select_from(Message)
-        .join(Conversation, Conversation.id == Message.conversation_id)
-        .where(
-            Message.role == "user",
-            Conversation.is_public.is_(False),
-            Conversation.kind == "chat",
-            or_(Conversation.prompt_source.is_(None), Conversation.prompt_source != "draft"),
-            Conversation.user_id.is_not(None),
-            Message.created_at >= series_query_start,
-            Message.created_at <= end_value,
-        )
+        .where(Message.created_at >= series_query_start, Message.created_at <= end_value)
         .group_by(activity_bucket, Conversation.user_id)
         .order_by(activity_bucket)
     )
-    series_stmt = apply_aggregate_owner_filter(
-        series_stmt,
-        current_user=current_user,
-        permission_map=permission_map,
-        user_email=user_email,
-        user_group=user_group,
-        include_internal=True,
-    ).where(User.email != SCHEDULER_USER_EMAIL)
     series_rows = (await session.execute(series_stmt)).all()
+
+    # Average daily users: people per full 24-hour period counted back from the range end.
+    # Custom ranges end at the last millisecond of a minute, so that millisecond completes a period.
+    period_count = (end_value - series_start + timedelta(milliseconds=1)) // ACTIVITY_PERIOD
+    average_daily_active_users: float | None = None
+    if period_count > 0:
+        period_index = func.floor(
+            (end_value.timestamp() - func.extract("epoch", Message.created_at))
+            / ACTIVITY_PERIOD.total_seconds()
+        )
+        people_per_period = (
+            filter_activity(select(Conversation.user_id, period_index))
+            .where(
+                Message.created_at > end_value - period_count * ACTIVITY_PERIOD,
+                Message.created_at <= end_value,
+            )
+            .distinct()
+            .subquery()
+        )
+        person_periods = await session.scalar(select(func.count()).select_from(people_per_period))
+        average_daily_active_users = (person_periods or 0) / period_count
 
     account_bucket = (
         func.date_trunc("hour", User.created_at, "UTC")
@@ -1177,13 +1202,7 @@ async def get_adoption_summary(
         active_new_accounts=len(new_account_ids & active_account_ids),
         latest_daily_active_users=latest_daily_active_users,
         monthly_active_users=monthly_active_users,
-        average_daily_active_users=(
-            sum(
-                selected_count_by_day.get(display_start + timedelta(days=offset), 0)
-                for offset in range(selected_days)
-            )
-            / selected_days
-        ),
+        average_daily_active_users=average_daily_active_users,
         stickiness=(
             latest_daily_active_users / monthly_active_users if monthly_active_users else 0
         ),

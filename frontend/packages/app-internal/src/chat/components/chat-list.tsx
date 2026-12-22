@@ -23,6 +23,7 @@ import { Input } from "@va/shared/components/ui/input";
 import { ScrollArea } from "@va/shared/components/ui/scroll-area";
 import { SidebarMenu } from "@va/shared/components/ui/sidebar";
 import { Spinner } from "@va/shared/components/ui/spinner";
+import { toast } from "@va/shared/components/ui/toast";
 import { cn } from "@va/shared/lib/utils";
 import { MessageSquare, Search, SquarePen } from "lucide-react";
 import {
@@ -33,7 +34,6 @@ import {
     useRef,
     useState,
 } from "react";
-import { toast } from "sonner";
 
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
 import { getAppFormatSettings } from "../../lib/time-zone";
@@ -123,7 +123,6 @@ export const ChatList = ({
     } = useChatActions();
     const api = useAuthenticatedApi();
 
-    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [pendingDeleteId, setPendingDeleteId] = useState<
         string | undefined
     >();
@@ -212,7 +211,11 @@ export const ChatList = ({
         } catch {
             if (searchQueryRef.current === activeQuery) {
                 setSearchHasMore(false);
-                toast.error(`Failed to load more ${itemLabelPlural}`);
+                toast.add({
+                    priority: "high",
+                    title: `Failed to load more ${itemLabelPlural}`,
+                    type: "error",
+                });
             }
         } finally {
             if (searchQueryRef.current === activeQuery) {
@@ -251,7 +254,6 @@ export const ChatList = ({
 
     const confirmDelete = useCallback((chatId: string): void => {
         setPendingDeleteId(chatId);
-        setDeleteDialogOpen(true);
     }, []);
 
     const openRenameDialog = useCallback(
@@ -268,11 +270,14 @@ export const ChatList = ({
             return;
         }
 
+        const chatId = pendingDeleteId;
+
         try {
-            await deleteChat(pendingDeleteId);
-            toast.success(
-                `${isInvestigationList ? "Investigation" : "Chat"} deleted`,
-            );
+            await deleteChat(chatId);
+            toast.add({
+                title: `${isInvestigationList ? "Investigation" : "Chat"} deleted`,
+                type: "success",
+            });
         } catch {
             setErrorMessage(`Failed to delete ${itemLabel}`);
             setErrorDialogOpen(true);
@@ -293,7 +298,7 @@ export const ChatList = ({
 
         try {
             await renameChatTitle(pendingRenameId, nextTitle);
-            toast.success("Title updated");
+            toast.add({ title: "Title updated", type: "success" });
             setRenameDialogOpen(false);
         } catch {
             setErrorMessage(`Failed to rename ${itemLabel}`);
@@ -306,7 +311,7 @@ export const ChatList = ({
             void (async (): Promise<void> => {
                 try {
                     await regenerateChatTitle(chatId);
-                    toast.success("Title regenerated");
+                    toast.add({ title: "Title regenerated", type: "success" });
                 } catch {
                     setErrorMessage("Failed to regenerate title");
                     setErrorDialogOpen(true);
@@ -445,7 +450,7 @@ export const ChatList = ({
                         size="sm"
                         variant="ghost"
                     >
-                        <SquarePen className="size-4" />
+                        <SquarePen data-icon="inline-start" />
                         New {itemLabel}
                     </Button>
                 )}
@@ -458,7 +463,7 @@ export const ChatList = ({
                     size="sm"
                     variant="ghost"
                 >
-                    <Search className="size-4" />
+                    <Search data-icon="inline-start" />
                     Search {itemLabelPlural}
                 </Button>
             </div>
@@ -531,6 +536,9 @@ export const ChatList = ({
                     initialFocus={false}
                     showCloseButton={false}
                 >
+                    <DialogTitle className="sr-only">
+                        Search {itemLabelPlural}
+                    </DialogTitle>
                     <Command
                         className="**:data-[slot=command-input]:h-12 **:data-[slot=command-input-wrapper]:h-12 **:data-[slot=command-input-wrapper]:px-4"
                         shouldFilter={false}
@@ -603,8 +611,8 @@ export const ChatList = ({
                                                     }}
                                                     value={result.id}
                                                 >
-                                                    <MessageSquare className="text-muted-foreground mt-0.5 size-4" />
-                                                    <div className="min-w-0 flex-1 space-y-1 overflow-hidden">
+                                                    <MessageSquare className="text-muted-foreground mt-0.5" />
+                                                    <div className="flex min-w-0 flex-1 flex-col gap-1 overflow-hidden">
                                                         <div className="truncate text-sm font-medium">
                                                             <HighlightedText
                                                                 query={
@@ -713,9 +721,15 @@ export const ChatList = ({
                 cancelLabel="Cancel"
                 confirmLabel="Delete"
                 description={`Are you sure you want to delete this ${itemLabel}? This action cannot be undone.${isInvestigationList ? "" : " Any linked screening flags and decisions will also be deleted."}`}
-                onConfirm={handleDelete}
-                onOpenChange={setDeleteDialogOpen}
-                open={deleteDialogOpen}
+                onConfirm={() => {
+                    void handleDelete();
+                }}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setPendingDeleteId(undefined);
+                    }
+                }}
+                open={pendingDeleteId !== undefined}
                 title={`Delete ${itemLabel}`}
             />
 

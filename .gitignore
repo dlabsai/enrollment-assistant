@@ -5,6 +5,10 @@ __MACOSX/
 .thumbs.db
 .env*
 !.env.example*
+*.pem
+*.key
+*.pfx
+*.p12
 deploy-package
 deploy.zip
 .pi/

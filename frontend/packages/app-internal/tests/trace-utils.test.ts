@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
+
 import { describe, it } from "vitest";
 
-import {
-    getAggregateFailedResultCount,
-    getTraceSpanOutcome,
-    traceOutcomeBarClass,
-    traceOutcomeRowClass,
-    traceTimelineBarClass,
-} from "../src/traces/lib/trace-outcomes.ts";
 import {
     clampTraceSheetWidthFraction,
     getTraceNavigationDefaultPercent,
@@ -15,6 +9,10 @@ import {
     getTraceSheetKeyboardWidth,
     resolveTraceSheetDefaultWidthFraction,
 } from "../src/traces/lib/trace-layout.ts";
+import {
+    getAggregateFailedResultCount,
+    getTraceSpanOutcome,
+} from "../src/traces/lib/trace-outcomes";
 import {
     getReadableProjectedDataEntries,
     hydrateSpansWithProjectedOutput,
@@ -195,7 +193,9 @@ describe("trace tool parsing", () => {
                                     type: "function",
                                     function: {
                                         name: "find_document_chunks",
-                                        arguments: JSON.stringify({ query: "tuition" }),
+                                        arguments: JSON.stringify({
+                                            query: "tuition",
+                                        }),
                                     },
                                 },
                             ],
@@ -238,17 +238,6 @@ describe("trace outcome presentation", () => {
         assert.equal(getAggregateFailedResultCount(evaluation), 2);
         assert.equal(getAggregateFailedResultCount(result), undefined);
     });
-
-    it("maps projected outcomes to distinct timeline and row treatments", () => {
-        assert.equal(traceOutcomeBarClass("fail", "fallback"), "bg-destructive");
-        assert.match(traceOutcomeRowClass("fail"), /bg-destructive\/10/u);
-        assert.match(traceOutcomeBarClass("error", "fallback"), /bg-amber/u);
-        assert.match(traceOutcomeRowClass("error"), /bg-amber/u);
-        assert.match(traceOutcomeBarClass("pass", "fallback"), /bg-emerald/u);
-        assert.equal(traceOutcomeRowClass("pass"), "");
-        assert.equal(traceOutcomeBarClass(null, "fallback"), "fallback");
-        assert.equal(traceTimelineBarClass(null), "bg-muted-foreground");
-    });
 });
 
 describe("trace detail layout", () => {
@@ -258,21 +247,18 @@ describe("trace detail layout", () => {
         assert.equal(clampTraceSheetWidthFraction(1), 0.9);
         assert.equal(resolveTraceSheetDefaultWidthFraction(0), 0.5);
         assert.equal(resolveTraceSheetDefaultWidthFraction(1920), 0.5);
-        assert.equal(
-            resolveTraceSheetDefaultWidthFraction(3000),
-            1400 / 3000,
-        );
+        assert.equal(resolveTraceSheetDefaultWidthFraction(3000), 1400 / 3000);
         assert.equal(resolveTraceSheetDefaultWidthFraction(4000), 0.4);
     });
 
     it("resizes keyboard widths consistently at the fullscreen boundary", () => {
         assert.equal(getTraceSheetKeyboardWidth(0.5, false, "grow"), 0.55);
         assert.equal(getTraceSheetKeyboardWidth(0.4, false, "shrink"), 0.4);
-        assert.equal(getTraceSheetKeyboardWidth(0.9, false, "grow"), "expanded");
         assert.equal(
-            getTraceSheetKeyboardWidth(0.9, true, "grow"),
+            getTraceSheetKeyboardWidth(0.9, false, "grow"),
             "expanded",
         );
+        assert.equal(getTraceSheetKeyboardWidth(0.9, true, "grow"), "expanded");
         assert.equal(getTraceSheetKeyboardWidth(0.9, true, "shrink"), 0.9);
     });
 
@@ -281,14 +267,8 @@ describe("trace detail layout", () => {
         assert.equal(getTraceNavigationDefaultWidth(720), 340);
         assert.equal(getTraceNavigationDefaultWidth(960), 400);
         assert.equal(getTraceNavigationDefaultWidth(1200), 460);
-        assert.equal(
-            getTraceNavigationDefaultPercent(960),
-            (400 / 960) * 100,
-        );
-        assert.equal(
-            getTraceNavigationDefaultPercent(300),
-            (260 / 621) * 100,
-        );
+        assert.equal(getTraceNavigationDefaultPercent(960), (400 / 960) * 100);
+        assert.equal(getTraceNavigationDefaultPercent(300), (260 / 621) * 100);
         assert.equal(getTraceNavigationDefaultPercent(0), undefined);
     });
 });
@@ -422,10 +402,7 @@ describe("trace timeline scale", () => {
         );
         assert.equal(longScale.widthPx, 900);
         assert.equal(longScale.ticks.at(-1)?.label, "2m");
-        assert.equal(
-            getTraceTimelineSpanLayout(0, 1, 120_000).widthPx,
-            4,
-        );
+        assert.equal(getTraceTimelineSpanLayout(0, 1, 120_000).widthPx, 4);
     });
 });
 
@@ -520,7 +497,11 @@ describe("structured trace response rendering data", () => {
         assert.deepEqual(
             entries.map((entry) => [entry.key, entry.label, entry.value]),
             [
-                ["embedding_model", "Embedding model", "text-embedding-3-large"],
+                [
+                    "embedding_model",
+                    "Embedding model",
+                    "text-embedding-3-large",
+                ],
                 ["embedding_duration_ms", "Embedding duration", "938ms"],
                 ["embedding_input_tokens", "Embedding input tokens", 6],
             ],
@@ -548,7 +529,11 @@ describe("structured trace response rendering data", () => {
         });
 
         assert.deepEqual(
-            conversationEntries.map((entry) => [entry.key, entry.label, entry.value]),
+            conversationEntries.map((entry) => [
+                entry.key,
+                entry.label,
+                entry.value,
+            ]),
             [
                 ["guardrail_time", "Guardrail time", "1.25s"],
                 ["chatbot_times", "Chatbot times", "3.10s, 4.20s"],
@@ -577,7 +562,11 @@ describe("structured trace response rendering data", () => {
         });
 
         assert.deepEqual(
-            invalidEntries.map((entry) => [entry.key, entry.label, entry.value]),
+            invalidEntries.map((entry) => [
+                entry.key,
+                entry.label,
+                entry.value,
+            ]),
             [
                 ["guardrails_is_valid", "Valid", false],
                 ["guardrails_feedback", "Feedback", "Use allowed URLs only."],
@@ -757,12 +746,15 @@ describe("structured trace response rendering data", () => {
         const [hydratedSpan] = hydrateSpansWithProjectedOutput(detail);
         assert.ok(hydratedSpan);
 
-        assert.deepEqual(extractResponseMessages(hydratedSpan.attributes ?? {}), [
-            {
-                role: "assistant",
-                content: "Tell them Demo University is accredited.",
-                parts: undefined,
-            },
-        ]);
+        assert.deepEqual(
+            extractResponseMessages(hydratedSpan.attributes ?? {}),
+            [
+                {
+                    role: "assistant",
+                    content: "Tell them Demo University is accredited.",
+                    parts: undefined,
+                },
+            ],
+        );
     });
 });

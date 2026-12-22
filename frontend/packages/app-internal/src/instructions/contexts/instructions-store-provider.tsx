@@ -18,7 +18,9 @@ export const InstructionsStoreProvider = ({
 
     const store = useMemo(() => {
         if (userId === undefined) {
-            throw new Error("InstructionsStoreProvider requires an authenticated user");
+            throw new Error(
+                "InstructionsStoreProvider requires an authenticated user",
+            );
         }
         return createInstructionsStore(api, userId);
     }, [api, userId]);

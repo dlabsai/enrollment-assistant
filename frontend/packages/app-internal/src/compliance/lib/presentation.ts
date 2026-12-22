@@ -3,11 +3,7 @@ import {
     isDataTablePageSize,
 } from "../../components/data-table-constants";
 import { getAppFormatSettings } from "../../lib/time-zone";
-import type {
-    FindingCategory,
-    ReviewState,
-    ScreeningSummary,
-} from "../types";
+import type { FindingCategory, ReviewState, ScreeningSummary } from "../types";
 
 type Period = Pick<ScreeningSummary, "start" | "end">;
 

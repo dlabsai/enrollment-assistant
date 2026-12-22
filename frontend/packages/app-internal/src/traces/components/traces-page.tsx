@@ -378,7 +378,7 @@ export const TracesPage = ({
             className="overflow-hidden"
             variant="dashboard"
         >
-            <PageHeader title={isEvalTraces ? "Eval Traces" : "Traces"}>
+            <PageHeader title={isEvalTraces ? "Eval Traces" : "Main Traces"}>
                 {SHOW_PLATFORM_FILTER && (
                     <PageHeaderGroup>
                         <ToggleGroup
@@ -502,9 +502,8 @@ export const TracesPage = ({
                     if (
                         eventDetails.reason === "outside-press" &&
                         eventTarget instanceof Element &&
-                        eventTarget.closest(
-                            '[data-row-marker="trace"]',
-                        ) !== null
+                        eventTarget.closest('[data-row-marker="trace"]') !==
+                            null
                     ) {
                         eventDetails.cancel();
                         return;
@@ -519,7 +518,7 @@ export const TracesPage = ({
                         "flex flex-col gap-4 p-0",
                         TRACE_SHEET_WIDTH_CLASS,
                         traceSheetPanel.isResizing &&
-                            "select-none !transition-none",
+                            "!transition-none select-none",
                     )}
                     data-trace-peek-content=""
                     initialFocus={false}
@@ -688,9 +687,7 @@ export const TracesPage = ({
                     </div>
                     <TraceSheetResizeHandle
                         isResizing={traceSheetPanel.isResizing}
-                        resizeHandleProps={
-                            traceSheetPanel.resizeHandleProps
-                        }
+                        resizeHandleProps={traceSheetPanel.resizeHandleProps}
                     />
                 </SheetContent>
             </Sheet>

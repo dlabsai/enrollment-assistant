@@ -16,6 +16,7 @@ const assistantEvent = [
 
 const callbacks = (): StreamCallbacks => ({
     onChatId: (): void => undefined,
+    onSensitiveInputDetected: (): void => undefined,
     onTitleUpdate: (): void => undefined,
     onAgentStage: (): void => undefined,
     onToolCall: (): void => undefined,
@@ -63,6 +64,53 @@ describe("primary message stream lifecycle", () => {
         await assert.rejects(
             consume(`${assistantEvent}${failureEvent}`),
             /multiple primary outcomes/u,
+        );
+    });
+
+    it("accepts sensitive-input detection as a terminal outcome", async () => {
+        const detected: {
+            message: string;
+            redactedUserPrompt: string;
+            detectedCategories: string[];
+        }[] = [];
+        const eventCallbacks = {
+            ...callbacks(),
+            onSensitiveInputDetected: (
+                payload: (typeof detected)[number],
+            ): void => {
+                detected.push(payload);
+            },
+        };
+        const sensitiveInputEvent = [
+            "event: sensitive_input_detected",
+            'data: {"message":"Remove sensitive information.","redacted_user_prompt":"Student [REDACTED_STUDENT_ID] needs help.","detected_categories":["student_id"],"redaction_count":1}',
+            "",
+            "",
+        ].join("\n");
+
+        await consume(sensitiveInputEvent, eventCallbacks);
+
+        assert.deepEqual(detected, [
+            {
+                message: "Remove sensitive information.",
+                redactedUserPrompt: "Student [REDACTED_STUDENT_ID] needs help.",
+                detectedCategories: ["student_id"],
+                redactionCount: 1,
+            },
+        ]);
+    });
+
+    it("rejects sensitive-input detection without a category", async () => {
+        const sensitiveInputEvent = [
+            "event: sensitive_input_detected",
+            'data: {"message":"Remove sensitive information.","redacted_user_prompt":"Redacted","detected_categories":[],"redaction_count":1}',
+            "",
+            "",
+        ].join("\n");
+
+        await assert.rejects(
+            consume(sensitiveInputEvent),
+            /Invalid sensitive_input_detected payload/u,
         );
     });
 

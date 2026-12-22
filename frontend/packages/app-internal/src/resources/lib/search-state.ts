@@ -1,58 +1,29 @@
-import {
-    DATA_TABLE_DEFAULT_PAGE_SIZE,
-    type DataTablePageSize,
-    isDataTablePageSize,
-} from "../../components/data-table-constants";
-import {
-    isRagViewerExclusionFilter,
-    isRagViewerSourceFilter,
-    type RagViewerExclusionFilter,
-    type RagViewerSourceFilter,
-} from "../../rag-viewer/lib/search-state";
 import type {
     RagDocumentExclusionEventSortBy,
-    RagDocumentSortBy,
-} from "../../rag-viewer/types";
+    RagDocumentListSortBy,
+} from "../types";
+import {
+    isResourceChunkSortBy,
+    isResourceExclusionFilter,
+    type ResourceDiagnosticSearch,
+    validateResourceDiagnosticSearch,
+} from "./diagnostic-search-state";
 
-export type ResourcesView = "list" | "folders" | "history";
+export type ResourcesView = "documents" | "folders" | "history" | "diagnostics";
+type ResourcesDiagnosticTool = "retrieval" | "chunks";
+export type ResourcesListSortBy =
+    Extract<RagDocumentListSortBy, "title" | "source_type"> | "excluded";
 export type ResourcesSortBy =
-    | Extract<
-          RagDocumentSortBy,
-          "title" | "source_type" | "source_id" | "excluded"
-      >
-    | RagDocumentExclusionEventSortBy;
+    RagDocumentListSortBy | RagDocumentExclusionEventSortBy | "excluded";
 
-export interface ResourcesSearch {
-    document: string | undefined;
+export interface ResourcesSearch extends Omit<
+    ResourceDiagnosticSearch,
+    "sortBy"
+> {
     view: ResourcesView;
-    query: string;
-    exclusion: RagViewerExclusionFilter;
-    source: RagViewerSourceFilter;
+    diagnosticTool: ResourcesDiagnosticTool;
     sortBy: ResourcesSortBy;
-    desc: boolean;
-    page: number;
-    pageSize: DataTablePageSize;
 }
-
-const DEFAULT_EXCLUSION: RagViewerExclusionFilter = "all";
-const DEFAULT_PAGE = 1;
-const DEFAULT_PAGE_SIZE: ResourcesSearch["pageSize"] =
-    DATA_TABLE_DEFAULT_PAGE_SIZE;
-const DEFAULT_QUERY = "";
-const DEFAULT_SOURCE: RagViewerSourceFilter = "all";
-
-const parsePositiveInt = (value: unknown): number | undefined => {
-    if (typeof value === "number" && Number.isInteger(value) && value > 0) {
-        return value;
-    }
-
-    if (typeof value !== "string") {
-        return undefined;
-    }
-
-    const parsed = Number.parseInt(value, 10);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-};
 
 const parseBoolean = (value: unknown): boolean | undefined => {
     if (typeof value === "boolean") {
@@ -79,26 +50,20 @@ const parseView = (value: unknown): ResourcesView => {
         return "history";
     }
 
-    return "list";
+    if (value === "diagnostics") {
+        return "diagnostics";
+    }
+
+    return "documents";
 };
 
-const parsePageSize = (
-    value: unknown,
-): ResourcesSearch["pageSize"] | undefined => {
-    const parsed = parsePositiveInt(value);
-    return isDataTablePageSize(parsed) ? parsed : undefined;
-};
+const parseDiagnosticTool = (value: unknown): ResourcesDiagnosticTool =>
+    value === "chunks" ? "chunks" : "retrieval";
 
 export const isResourcesListSortBy = (
     value: unknown,
-): value is Extract<
-    RagDocumentSortBy,
-    "title" | "source_type" | "source_id" | "excluded"
-> =>
-    value === "title" ||
-    value === "source_type" ||
-    value === "source_id" ||
-    value === "excluded";
+): value is ResourcesListSortBy =>
+    value === "title" || value === "source_type" || value === "excluded";
 
 export const isResourcesHistorySortBy = (
     value: unknown,
@@ -111,18 +76,35 @@ export const isResourcesHistorySortBy = (
 
 export const defaultResourcesSortBy = (
     view: ResourcesView,
-): ResourcesSortBy => (view === "history" ? "created_at" : "title");
+): ResourcesSortBy => {
+    if (view === "history") {
+        return "created_at";
+    }
+
+    return view === "diagnostics" ? "modified_at" : "title";
+};
 
 export const defaultResourcesDescending = (view: ResourcesView): boolean =>
-    view === "history";
+    view === "history" || view === "diagnostics";
 
 const parseSortBy = (
     value: unknown,
     view: ResourcesView,
+    diagnosticTool: ResourcesDiagnosticTool,
+    diagnosticSortBy: RagDocumentListSortBy,
 ): ResourcesSortBy => {
     if (view === "history") {
         return isResourcesHistorySortBy(value) ? value : "created_at";
     }
+
+    if (view === "diagnostics") {
+        return diagnosticTool === "chunks"
+            ? isResourceChunkSortBy(value)
+                ? value
+                : "character_count"
+            : diagnosticSortBy;
+    }
+
     return isResourcesListSortBy(value) ? value : "title";
 };
 
@@ -130,27 +112,27 @@ export const validateResourcesSearch = (
     search: Record<string, unknown>,
 ): ResourcesSearch => {
     const view = parseView(search.view);
+    const diagnosticTool = parseDiagnosticTool(search.diagnosticTool);
+    const diagnosticSearch = validateResourceDiagnosticSearch(search);
 
     return {
-        document:
-            typeof search.document === "string" && search.document !== ""
-                ? search.document
-                : undefined,
+        ...diagnosticSearch,
         desc: parseBoolean(search.desc) ?? defaultResourcesDescending(view),
+        diagnosticTool,
         exclusion:
             typeof search.exclusion === "string" &&
-            isRagViewerExclusionFilter(search.exclusion)
+            isResourceExclusionFilter(search.exclusion)
                 ? search.exclusion
-                : DEFAULT_EXCLUSION,
-        page: parsePositiveInt(search.page) ?? DEFAULT_PAGE,
-        pageSize: parsePageSize(search.pageSize) ?? DEFAULT_PAGE_SIZE,
-        query: typeof search.query === "string" ? search.query : DEFAULT_QUERY,
-        sortBy: parseSortBy(search.sortBy, view),
-        source:
-            typeof search.source === "string" &&
-            isRagViewerSourceFilter(search.source)
-                ? search.source
-                : DEFAULT_SOURCE,
+                : "all",
+        sortBy: parseSortBy(
+            search.sortBy,
+            view,
+            diagnosticTool,
+            diagnosticSearch.sortBy,
+        ),
         view,
     };
 };
+
+export const getDefaultResourcesSearch = (): ResourcesSearch =>
+    validateResourcesSearch({});

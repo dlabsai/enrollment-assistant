@@ -10,6 +10,7 @@ import {
 import {
     Sheet,
     SheetContent,
+    SheetTitle,
     SheetTrigger,
 } from "@va/shared/components/ui/sheet";
 import { useSidebar } from "@va/shared/components/ui/sidebar";
@@ -75,7 +76,9 @@ export const InstructionsToolbar = (): JSX.Element | undefined => {
     const { toggleSidebar } = useSidebar();
 
     const isModified =
-        selectedTemplate === undefined ? false : selectedTemplate in drafts;
+        selectedTemplate === undefined
+            ? false
+            : Object.hasOwn(drafts, selectedTemplate);
 
     const {
         toggleDiff,
@@ -163,6 +166,9 @@ export const InstructionsToolbar = (): JSX.Element | undefined => {
                         className="w-80! max-w-none! overflow-x-hidden p-0"
                         side="left"
                     >
+                        <SheetTitle className="sr-only">
+                            Instructions navigation
+                        </SheetTitle>
                         <InstructionsSidebar />
                     </SheetContent>
                 </Sheet>

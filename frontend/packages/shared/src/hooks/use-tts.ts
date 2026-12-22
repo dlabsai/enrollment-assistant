@@ -27,7 +27,7 @@ export const useTTS = ({
 
     const stop = useCallback(() => {
         // Cancel can still trigger `end`/`error` events for the previous utterance.
-        // Clear refs first and detach listeners so stale events can't clobber the
+        // Clear refs first and detach handlers so stale events can't clobber the
         // currently-playing message state.
         const cleanup = utteranceCleanupRef.current;
         utteranceRef.current = undefined;
@@ -101,13 +101,12 @@ export const useTTS = ({
                 }
             }
 
-            const detachListeners = (handler: () => void): void => {
-                utterance.removeEventListener("end", handler);
-                utterance.removeEventListener("error", handler);
+            const completionListenerController = new AbortController();
+            const cleanup = (): void => {
+                completionListenerController.abort();
             };
-
             const handleComplete = (): void => {
-                detachListeners(handleComplete);
+                cleanup();
 
                 // If we've already started another utterance, ignore completion
                 // of this stale one.
@@ -120,13 +119,18 @@ export const useTTS = ({
                 setPlayingMessageId(undefined);
             };
 
-            utterance.addEventListener("end", handleComplete);
-            utterance.addEventListener("error", handleComplete);
+            const listenerOptions = {
+                signal: completionListenerController.signal,
+            };
+            utterance.addEventListener("end", handleComplete, listenerOptions);
+            utterance.addEventListener(
+                "error",
+                handleComplete,
+                listenerOptions,
+            );
 
             utteranceRef.current = utterance;
-            utteranceCleanupRef.current = (): void => {
-                detachListeners(handleComplete);
-            };
+            utteranceCleanupRef.current = cleanup;
             setPlayingMessageId(messageId);
             window.speechSynthesis.speak(utterance);
         },

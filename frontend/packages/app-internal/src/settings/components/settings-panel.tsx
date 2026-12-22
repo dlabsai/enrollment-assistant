@@ -11,8 +11,8 @@ import { Input } from "@va/shared/components/ui/input";
 import { Label } from "@va/shared/components/ui/label";
 import { Spinner } from "@va/shared/components/ui/spinner";
 import { Textarea } from "@va/shared/components/ui/textarea";
+import { toast } from "@va/shared/components/ui/toast";
 import { type JSX, useEffect, useState } from "react";
-import { toast } from "sonner";
 
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
 import { PageSection } from "../../components/page-shell";
@@ -133,7 +133,7 @@ export const SettingsPanel = (): JSX.Element => {
             const data = await updateSettings(api, updates);
             setSettings(data);
             setFormValues({ ...data.overrides });
-            toast.success("Settings saved");
+            toast.add({ title: "Settings saved", type: "success" });
         } catch (error_) {
             setError(
                 error_ instanceof Error
@@ -152,7 +152,10 @@ export const SettingsPanel = (): JSX.Element => {
             const data = await resetSettings(api);
             setSettings(data);
             setFormValues({});
-            toast.success("Settings reset to system values");
+            toast.add({
+                title: "Settings reset to system values",
+                type: "success",
+            });
         } catch (error_) {
             setError(
                 error_ instanceof Error
@@ -169,7 +172,7 @@ export const SettingsPanel = (): JSX.Element => {
     }
 
     return (
-        <PageSection className="space-y-6 py-6">
+        <PageSection className="flex flex-col gap-6 py-6">
             <div className="mx-auto max-w-2xl">
                 <Card>
                     <CardHeader>
@@ -179,7 +182,7 @@ export const SettingsPanel = (): JSX.Element => {
                             to use system defaults.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-6">
+                    <CardContent className="flex flex-col gap-6">
                         {error !== undefined && (
                             <Alert variant="destructive">
                                 <AlertDescription>{error}</AlertDescription>
@@ -195,7 +198,7 @@ export const SettingsPanel = (): JSX.Element => {
 
                             return (
                                 <div
-                                    className="space-y-2"
+                                    className="flex flex-col gap-2"
                                     key={field.key}
                                 >
                                     <Label htmlFor={field.key}>

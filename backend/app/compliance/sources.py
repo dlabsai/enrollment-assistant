@@ -38,7 +38,7 @@ class ScreeningUnavailableError(Exception):
 
 def source_selection(
     user: User, permissions: Mapping[PermissionKey, bool], start: datetime, end: datetime
-) -> Select[tuple[UUID, UUID, UUID | None]]:
+) -> Select[UUID, UUID, UUID | None]:
     return (
         select(Message.id, Message.conversation_id, Conversation.user_id)
         .join(Conversation, Conversation.id == Message.conversation_id)
@@ -57,9 +57,7 @@ def source_selection(
     )
 
 
-def visible_items(
-    user: User, permissions: Mapping[PermissionKey, bool]
-) -> Select[tuple[ComplianceItem]]:
+def visible_items(user: User, permissions: Mapping[PermissionKey, bool]) -> Select[ComplianceItem]:
     known_owner = and_(_owner_visibility(user, permissions), RbacGroup.slug.in_(["user", "admin"]))
     live_source = and_(
         ComplianceItem.message_id.is_not(None),

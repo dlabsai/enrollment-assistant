@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 
 import {
+    Children,
     type ComponentProps,
     createElement,
     isValidElement,
     type KeyboardEvent,
+    type ReactElement,
     type ReactNode,
     type SVGProps,
 } from "react";
@@ -63,7 +65,9 @@ vi.mock("recharts", async (importOriginal) => {
             onClick?: (entry: { payload: QualitySeriesPoint }) => void;
             shape?: ReactNode;
         }) => {
-            if (hide) return null;
+            if (hide) {
+                return null;
+            }
             const barClick = () => onClick?.({ payload: point });
             if (
                 !isValidElement<ComponentProps<typeof ChartInteractiveBar>>(
@@ -81,8 +85,7 @@ vi.mock("recharts", async (importOriginal) => {
                 x: 51,
                 y: 188,
             });
-            const target: unknown = rendered?.props.children[1];
-            assert.ok(isValidElement<SVGProps<SVGRectElement>>(target));
+            const target = getInteractiveRect(rendered);
             state.targets.push({
                 click: () => {
                     target.props.onClick?.(
@@ -102,6 +105,15 @@ vi.mock("recharts", async (importOriginal) => {
         },
     };
 });
+
+const getInteractiveRect = (
+    rendered: ReactNode,
+): ReactElement<SVGProps<SVGRectElement>> => {
+    assert.ok(isValidElement<{ children?: ReactNode }>(rendered));
+    const target = Children.toArray(rendered.props.children)[1];
+    assert.ok(isValidElement<SVGProps<SVGRectElement>>(target));
+    return target;
+};
 
 const point: QualitySeriesPoint = {
     bucket_start: "2026-08-01T12:00:00.000Z",
@@ -139,19 +151,25 @@ test("category clicks stay on the plotted day with axes and a legend", () => {
             canActivate: true,
             getActionLabel: () => `Open ${bucket.bucket_start}`,
             itemCount: buckets.length,
-            onActivate: (selectedIndex) =>
+            onActivate: (selectedIndex) => {
                 onInspect(
                     getQualityDrilldownRange(
                         { timeRange: "all" },
                         buckets[selectedIndex],
                     ),
-                ),
+                );
+            },
         });
-        const target: unknown = rendered?.props.children[1];
-        assert.ok(isValidElement<SVGProps<SVGRectElement>>(target));
+        const target = getInteractiveRect(rendered);
         assert.equal(target.props.y, 20);
         assert.equal(target.props.height, 200);
-        return target.props;
+        return {
+            height: target.props.height,
+            onClick: target.props.onClick,
+            width: target.props.width,
+            x: target.props.x,
+            y: target.props.y,
+        };
     });
 
     for (const [index, bucket] of buckets.entries()) {
@@ -273,7 +291,9 @@ for (const { chart, expected } of [
         );
         assert.doesNotMatch(markup, /height="200"/u);
         assert.equal(state.targets.length, 2);
-        for (const target of state.targets) target.click();
+        for (const target of state.targets) {
+            target.click();
+        }
         assert.deepEqual(
             onInspect.mock.calls,
             expected.map((value) => [point, value]),

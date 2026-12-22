@@ -165,9 +165,9 @@ export const Messages = ({
                 return;
             }
 
-            const lastUserMessage = messages
-                .toReversed()
-                .find((message) => message.role === "user");
+            const lastUserMessage = messages.findLast(
+                (message) => message.role === "user",
+            );
             if (!lastUserMessage) {
                 shouldScrollOnChatOpenRef.current = false;
                 computeNearBottom();
@@ -336,9 +336,9 @@ export const Messages = ({
                     return;
                 }
 
-                const lastUserMessage = messages
-                    .toReversed()
-                    .find((message) => message.role === "user");
+                const lastUserMessage = messages.findLast(
+                    (message) => message.role === "user",
+                );
                 if (!lastUserMessage) {
                     return;
                 }
@@ -496,7 +496,7 @@ export const Messages = ({
             )}
             {/* Scroll to bottom button - fades in/out */}
             <button
-                aria-hidden={!(isScrollable && !isNearBottom)}
+                aria-hidden={!isScrollable || isNearBottom}
                 aria-label="Scroll to bottom"
                 className={cn(
                     "bg-background/80 text-muted-foreground hover:bg-background hover:text-foreground border-border absolute bottom-4 left-1/2 flex h-8 w-8 -translate-x-1/2 items-center justify-center rounded-full border shadow-sm backdrop-blur-sm transition-opacity duration-350",

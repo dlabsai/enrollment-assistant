@@ -1,6 +1,6 @@
 import logging
 from collections.abc import Sequence
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel, TypeAdapter
 
@@ -21,7 +21,11 @@ def _dump_models_to_json_bytes[T: BaseModel](
 
 
 def load_models[T: BaseModel](file_path: Path, model_type: type[T]) -> list[T]:
-    return TypeAdapter(list[model_type]).validate_json(file_path.read_bytes())
+    adapter = cast(
+        "TypeAdapter[list[T]]",
+        TypeAdapter(list[model_type]),  # pyright: ignore[reportInvalidTypeForm]
+    )
+    return adapter.validate_json(file_path.read_bytes())
 
 
 def save_models[T: BaseModel](

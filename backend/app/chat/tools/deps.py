@@ -38,11 +38,7 @@ class Deps:
     def tools(self) -> list[Any]:
         """Get the appropriate tools list based on conversation/tool mode."""
         if not self._tools:
-            from app.chat.tools import (  # noqa: PLC0415
-                INTERNAL_TOOLS,
-                INVESTIGATION_TOOLS,
-                PUBLIC_TOOLS,
-            )
+            from app.chat.tools import INTERNAL_TOOLS, INVESTIGATION_TOOLS, PUBLIC_TOOLS  # noqa: PLC0415
 
             if self.investigation_conversation_id is not None:
                 self._tools = [*INVESTIGATION_TOOLS]

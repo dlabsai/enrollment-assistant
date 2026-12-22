@@ -6,7 +6,12 @@ from uuid import UUID, uuid4
 
 import pytest
 from jinja2 import Template
-from pydantic_ai.messages import ModelRequest, SystemPromptPart
+from pydantic_ai.messages import (
+    FunctionToolResultEvent,
+    ModelRequest,
+    SystemPromptPart,
+    ToolReturnPart,
+)
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -40,6 +45,38 @@ def mock_chatbot_result():
     mock_result.output = "Hello! How can I help you today?"
     mock_result.all_messages.return_value = []
     return mock_result
+
+
+@pytest.mark.asyncio
+async def test_tool_event_handler_emits_retried_tool_return_as_error() -> None:
+    emitter = AsyncMock()
+    handler = chat_engine._create_tool_event_handler(  # noqa: SLF001  # pyright: ignore[reportPrivateUsage]
+        emitter, stage="chatbot", iteration=2
+    )
+    assert handler is not None
+
+    await handler(
+        FunctionToolResultEvent(
+            ToolReturnPart(
+                tool_name="search_documents",
+                content="Use valid search arguments and try again",
+                tool_call_id="call-1",
+                outcome="retried",
+            )
+        )
+    )
+
+    emitter.assert_awaited_once_with(
+        "tool_call",
+        {
+            "stage": "chatbot",
+            "status": "error",
+            "tool_call_id": "call-1",
+            "tool_name": "search_documents",
+            "tool_error_text": "Use valid search arguments and try again",
+            "iteration": 2,
+        },
+    )
 
 
 def setup_mock_agents(

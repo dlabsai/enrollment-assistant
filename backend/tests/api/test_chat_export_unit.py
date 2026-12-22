@@ -5,10 +5,7 @@ from uuid import uuid4
 import pytest
 
 from app.api.routes import conversations as conversation_routes
-from app.api.routes.conversations import (  # pyright: ignore[reportPrivateUsage]
-    _cap_chat_export_ids,
-    _chat_export_information_rows,
-)
+from app.api.routes.conversations import _cap_chat_export_ids, _chat_export_information_rows  # pyright: ignore[reportPrivateUsage]
 
 
 def test_chat_export_caps_ids_without_rejecting_request(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -5,7 +5,7 @@
 - Docker with Compose.
 - Chat/eval model credentials.
 - Embedding credentials.
-- For host-based development: `uv`, Node.js 20+, and `pnpm`.
+- For host-based development: `uv`, Node.js 24 LTS, and `pnpm` 12 (run `corepack enable` to use the pinned version).
 
 ## Models and embeddings
 
@@ -30,7 +30,7 @@ Then open the local apps:
 | Service | URL |
 | --- | --- |
 | Backend API | http://localhost:8000/api |
-| OpenAPI docs | http://localhost:8000/docs |
+| OpenAPI docs (local only) | http://localhost:8000/docs |
 | Public widget dev app | http://localhost:5173 |
 | Internal app | http://localhost:5174 |
 
@@ -65,7 +65,7 @@ cd backend
 Backend URLs:
 
 - API: http://localhost:8000/api
-- OpenAPI docs: http://localhost:8000/docs
+- OpenAPI docs (local only): http://localhost:8000/docs
 
 ### Frontend
 
@@ -94,8 +94,9 @@ Backend settings come from process environment variables and, for host-based dev
 | `API_STR` | API path prefix. Defaults to `/api`. |
 | `FRONTEND_HOST` | Canonical internal frontend origin used for CORS and browser flows. |
 | `ENVIRONMENT` | Runtime environment: `local`, `staging`, or `production`. Also affects secure-cookie defaults. |
-| `DEBUG` | Enables debug behavior for local development. |
+| `DEBUG` | Prints chat content to the console for local development. Ignored unless `ENVIRONMENT=local`. |
 | `BACKEND_CORS_ORIGINS` | Comma-separated list of allowed browser origins; `FRONTEND_HOST` is also allowed. |
+| `BACKEND_CORS_ORIGIN_REGEX` | Optional full-match regex for trusted browser origins, such as loopback addresses on any port. |
 | `PROJECT_NAME` | Internal project label. |
 
 ### Databases
@@ -174,6 +175,7 @@ Browser Microsoft SSO setup is documented in [browser-microsoft-sso-admin-setup.
 
 | Variable | Purpose |
 | --- | --- |
+| `PUBLIC_CHAT_ENABLED` | Enables the anonymous public chat and contact endpoints. Enabled by default; set `false` for staff-only deployments. |
 | `PASSWORD_REGISTRATION_ENABLED` | Enables registration-token account creation. Disabled by default; password login remains available. |
 | `USER_REGISTRATION_TOKEN` | Registration token for the user group when registration is enabled. |
 | `ADMIN_REGISTRATION_TOKEN` | Registration token for the admin group. |

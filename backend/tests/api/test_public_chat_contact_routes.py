@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -215,3 +215,28 @@ async def test_public_chat_contact_surfaces_in_internal_conversation_review(
     detail_body = detail_response.json()
     assert detail_body["user_name"] == "Ada Lovelace"
     assert detail_body["user_email"] == "ada@example.com"
+
+
+@pytest.mark.asyncio
+async def test_contact_form_is_not_found_while_public_chat_disabled(
+    transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "PUBLIC_CHAT_ENABLED", False)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        response = await client.post(
+            f"{settings.API_STR}/consent",
+            json={
+                "first_name": "Ada",
+                "last_name": "Lovelace",
+                "email": "ada@example.com",
+                "phone": "5551234567",
+                "zip": "12345",
+                "visitor_id": "disabled-visitor",
+            },
+        )
+
+    assert response.status_code == 404
+    assert await transactional_session.scalar(select(PublicChatContact)) is None

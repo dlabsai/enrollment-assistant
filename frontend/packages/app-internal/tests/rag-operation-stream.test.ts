@@ -54,7 +54,7 @@ describe("readRagOperationStream", () => {
         const body = [
             'event: status\r\ndata: {"status":"start"}\r\n\r\n',
             'event: log\r\ndata: {"stream":"stdout","message":"Working"}\r\n\r\n',
-            'event: progress\r\ndata: {"steps":[{"key":"wordpress_sync","label":"WordPress sync","status":"running"}],"current_step":"wordpress_sync","finished_steps":0,"total_steps":1}\r\n\r\n',
+            'event: progress\r\ndata: {"steps":[{"key":"demo_corpus_ingest","label":"Demo corpus ingest","status":"running"}],"current_step":"demo_corpus_ingest","finished_steps":0,"total_steps":1}\r\n\r\n',
             'event: error\r\ndata: {"message":"Failed to run RAG build"}\r\n\r\n',
             'event: status\r\ndata: {"status":"error","exit_code":1}\r\n\r\n',
         ].join("");
@@ -78,12 +78,12 @@ describe("readRagOperationStream", () => {
             {
                 steps: [
                     {
-                        key: "wordpress_sync",
-                        label: "WordPress sync",
+                        key: "demo_corpus_ingest",
+                        label: "Demo corpus ingest",
                         status: "running",
                     },
                 ],
-                currentStep: "wordpress_sync",
+                currentStep: "demo_corpus_ingest",
                 finishedSteps: 0,
                 totalSteps: 1,
             },

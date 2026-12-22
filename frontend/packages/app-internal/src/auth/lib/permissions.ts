@@ -1,4 +1,4 @@
-import type { PermissionKey,UserProfile } from "../types";
+import type { PermissionKey, UserProfile } from "../types";
 
 export const hasPermission = (
     user: UserProfile | undefined,

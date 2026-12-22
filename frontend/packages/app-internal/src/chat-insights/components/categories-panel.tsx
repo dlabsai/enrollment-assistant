@@ -1,4 +1,8 @@
-import { Alert, AlertDescription, AlertTitle } from "@va/shared/components/ui/alert";
+import {
+    Alert,
+    AlertDescription,
+    AlertTitle,
+} from "@va/shared/components/ui/alert";
 import { Badge } from "@va/shared/components/ui/badge";
 import { Button } from "@va/shared/components/ui/button";
 import {
@@ -17,32 +21,28 @@ import {
     DialogTitle,
 } from "@va/shared/components/ui/dialog";
 import {
-    Form,
-    FormControl,
-    FormDescription,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage,
-} from "@va/shared/components/ui/form";
+    Field,
+    FieldContent,
+    FieldDescription,
+    FieldError,
+    FieldGroup,
+    FieldLabel,
+} from "@va/shared/components/ui/field";
 import { Input } from "@va/shared/components/ui/input";
 import { Spinner } from "@va/shared/components/ui/spinner";
 import { Switch } from "@va/shared/components/ui/switch";
 import { Textarea } from "@va/shared/components/ui/textarea";
+import { toast } from "@va/shared/components/ui/toast";
 import { CircleAlert, Plus } from "lucide-react";
 import { type JSX, useEffect, useState } from "react";
-import { useForm } from "react-hook-form";
-import { toast } from "sonner";
+import { Controller, useForm } from "react-hook-form";
 
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
 import {
     createChatInsightCategory,
     updateChatInsightCategory,
 } from "../lib/api";
-import type {
-    ChatInsightCategory,
-    ChatInsightCategoryList,
-} from "../types";
+import type { ChatInsightCategory, ChatInsightCategoryList } from "../types";
 
 interface CategoriesPanelProps {
     categoryList: ChatInsightCategoryList;
@@ -125,19 +125,24 @@ const CategoryDialog = ({
                       ...input,
                       active: values.active,
                   }));
-            toast.success(
-                category === undefined
-                    ? "Topic added; past chats are being updated"
-                    : "Topic saved",
-            );
+            toast.add({
+                title:
+                    category === undefined
+                        ? "Topic added; past chats are being updated"
+                        : "Topic saved",
+                type: "success",
+            });
             onClose();
             onSaved();
         } catch (error) {
-            toast.error(
-                error instanceof Error && error.message !== ""
-                    ? error.message
-                    : "Failed to save topic",
-            );
+            toast.add({
+                priority: "high",
+                title:
+                    error instanceof Error && error.message !== ""
+                        ? error.message
+                        : "Failed to save topic",
+                type: "error",
+            });
         } finally {
             setSaving(false);
         }
@@ -155,9 +160,7 @@ const CategoryDialog = ({
             <DialogContent className="sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle>
-                        {category === undefined
-                            ? "Add topic"
-                            : "Edit topic"}
+                        {category === undefined ? "Add topic" : "Edit topic"}
                     </DialogTitle>
                     <DialogDescription>
                         The definition and examples tell the analysis when this
@@ -165,30 +168,42 @@ const CategoryDialog = ({
                         they appear in reports.
                     </DialogDescription>
                 </DialogHeader>
-                <Form {...form}>
-                    <form
-                        className="flex flex-col gap-4"
-                        id="chat-insight-category-form"
-                        onSubmit={(event) => {
-                            void form.handleSubmit(submit)(event);
-                        }}
-                    >
-                        <FormField
+                <form
+                    id="chat-insight-category-form"
+                    onSubmit={(event) => {
+                        void form.handleSubmit(submit)(event);
+                    }}
+                >
+                    <FieldGroup className="gap-4">
+                        <Controller
                             control={form.control}
                             name="name"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Name</FormLabel>
-                                    <FormControl>
-                                        <Input
-                                            {...field}
-                                            disabled={saving}
-                                            maxLength={96}
-                                            placeholder="e.g. Employer partnerships"
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
+                            render={({ field, fieldState }) => (
+                                <Field
+                                    data-disabled={saving}
+                                    data-invalid={fieldState.invalid}
+                                >
+                                    <FieldLabel htmlFor="chat-insight-category-name">
+                                        Name
+                                    </FieldLabel>
+                                    <Input
+                                        {...field}
+                                        aria-describedby={
+                                            fieldState.invalid
+                                                ? "chat-insight-category-name-error"
+                                                : undefined
+                                        }
+                                        aria-invalid={fieldState.invalid}
+                                        disabled={saving}
+                                        id="chat-insight-category-name"
+                                        maxLength={96}
+                                        placeholder="e.g. Employer partnerships"
+                                    />
+                                    <FieldError
+                                        errors={[fieldState.error]}
+                                        id="chat-insight-category-name-error"
+                                    />
+                                </Field>
                             )}
                             rules={{
                                 required: "Name is required",
@@ -202,23 +217,36 @@ const CategoryDialog = ({
                                 },
                             }}
                         />
-                        <FormField
+                        <Controller
                             control={form.control}
                             name="description"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Definition</FormLabel>
-                                    <FormControl>
-                                        <Textarea
-                                            {...field}
-                                            disabled={saving}
-                                            maxLength={4000}
-                                            placeholder="Describe the topic and when it applies."
-                                            rows={4}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
+                            render={({ field, fieldState }) => (
+                                <Field
+                                    data-disabled={saving}
+                                    data-invalid={fieldState.invalid}
+                                >
+                                    <FieldLabel htmlFor="chat-insight-category-description">
+                                        Definition
+                                    </FieldLabel>
+                                    <Textarea
+                                        {...field}
+                                        aria-describedby={
+                                            fieldState.invalid
+                                                ? "chat-insight-category-description-error"
+                                                : undefined
+                                        }
+                                        aria-invalid={fieldState.invalid}
+                                        disabled={saving}
+                                        id="chat-insight-category-description"
+                                        maxLength={4000}
+                                        placeholder="Describe the topic and when it applies."
+                                        rows={4}
+                                    />
+                                    <FieldError
+                                        errors={[fieldState.error]}
+                                        id="chat-insight-category-description-error"
+                                    />
+                                </Field>
                             )}
                             rules={{
                                 required: "Definition is required",
@@ -230,87 +258,112 @@ const CategoryDialog = ({
                             }}
                         />
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                            <FormField
+                            <Controller
                                 control={form.control}
                                 name="includeExamples"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Include examples</FormLabel>
-                                        <FormControl>
-                                            <Textarea
-                                                {...field}
-                                                disabled={saving}
-                                                placeholder="One example per line"
-                                                rows={4}
-                                            />
-                                        </FormControl>
-                                        <FormDescription>
+                                render={({ field, fieldState }) => (
+                                    <Field
+                                        data-disabled={saving}
+                                        data-invalid={fieldState.invalid}
+                                    >
+                                        <FieldLabel htmlFor="chat-insight-category-include-examples">
+                                            Include examples
+                                        </FieldLabel>
+                                        <Textarea
+                                            {...field}
+                                            aria-describedby={
+                                                fieldState.invalid
+                                                    ? "chat-insight-category-include-examples-description chat-insight-category-include-examples-error"
+                                                    : "chat-insight-category-include-examples-description"
+                                            }
+                                            aria-invalid={fieldState.invalid}
+                                            disabled={saving}
+                                            id="chat-insight-category-include-examples"
+                                            placeholder="One example per line"
+                                            rows={4}
+                                        />
+                                        <FieldDescription id="chat-insight-category-include-examples-description">
                                             Optional; one example per line
-                                        </FormDescription>
-                                        <FormMessage />
-                                    </FormItem>
+                                        </FieldDescription>
+                                        <FieldError
+                                            errors={[fieldState.error]}
+                                            id="chat-insight-category-include-examples-error"
+                                        />
+                                    </Field>
                                 )}
                                 rules={{ validate: validateExamples }}
                             />
-                            <FormField
+                            <Controller
                                 control={form.control}
                                 name="excludeExamples"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Exclude examples</FormLabel>
-                                        <FormControl>
-                                            <Textarea
-                                                {...field}
-                                                disabled={saving}
-                                                placeholder="One boundary example per line"
-                                                rows={4}
-                                            />
-                                        </FormControl>
-                                        <FormDescription>
+                                render={({ field, fieldState }) => (
+                                    <Field
+                                        data-disabled={saving}
+                                        data-invalid={fieldState.invalid}
+                                    >
+                                        <FieldLabel htmlFor="chat-insight-category-exclude-examples">
+                                            Exclude examples
+                                        </FieldLabel>
+                                        <Textarea
+                                            {...field}
+                                            aria-describedby={
+                                                fieldState.invalid
+                                                    ? "chat-insight-category-exclude-examples-description chat-insight-category-exclude-examples-error"
+                                                    : "chat-insight-category-exclude-examples-description"
+                                            }
+                                            aria-invalid={fieldState.invalid}
+                                            disabled={saving}
+                                            id="chat-insight-category-exclude-examples"
+                                            placeholder="One boundary example per line"
+                                            rows={4}
+                                        />
+                                        <FieldDescription id="chat-insight-category-exclude-examples-description">
                                             Optional; one example per line
-                                        </FormDescription>
-                                        <FormMessage />
-                                    </FormItem>
+                                        </FieldDescription>
+                                        <FieldError
+                                            errors={[fieldState.error]}
+                                            id="chat-insight-category-exclude-examples-error"
+                                        />
+                                    </Field>
                                 )}
                                 rules={{ validate: validateExamples }}
                             />
                         </div>
                         {category !== undefined && (
-                            <FormField
+                            <Controller
                                 control={form.control}
                                 name="active"
-                                render={({ field }) => {
-                                    const handleActiveChange = (
-                                        checked: boolean,
-                                    ): void => {
-                                        field.onChange(checked);
-                                    };
-                                    return (
-                                        <FormItem className="flex items-center justify-between rounded-lg border p-3">
-                                            <div className="flex flex-col gap-1">
-                                                <FormLabel>Active</FormLabel>
-                                                <FormDescription>
-                                                    Archived topics will no
-                                                    longer be assigned after
-                                                    the next update.
-                                                </FormDescription>
-                                            </div>
-                                            <FormControl>
-                                                <Switch
-                                                    checked={field.value}
-                                                    disabled={saving}
-                                                    onCheckedChange={
-                                                        handleActiveChange
-                                                    }
-                                                />
-                                            </FormControl>
-                                        </FormItem>
-                                    );
-                                }}
+                                render={({ field }) => (
+                                    <Field
+                                        className="items-center justify-between rounded-lg border p-3"
+                                        data-disabled={saving}
+                                        orientation="horizontal"
+                                    >
+                                        <FieldContent>
+                                            <FieldLabel htmlFor="chat-insight-category-active">
+                                                Active
+                                            </FieldLabel>
+                                            <FieldDescription id="chat-insight-category-active-description">
+                                                Archived topics will no longer
+                                                be assigned after the next
+                                                update.
+                                            </FieldDescription>
+                                        </FieldContent>
+                                        <Switch
+                                            aria-describedby="chat-insight-category-active-description"
+                                            checked={field.value}
+                                            disabled={saving}
+                                            id="chat-insight-category-active"
+                                            onCheckedChange={(checked) => {
+                                                field.onChange(checked);
+                                            }}
+                                        />
+                                    </Field>
+                                )}
                             />
                         )}
-                    </form>
-                </Form>
+                    </FieldGroup>
+                </form>
                 <DialogFooter>
                     <Button
                         disabled={saving}
@@ -407,7 +460,7 @@ export const CategoriesPanel = ({
                                 {category.include_examples.length > 0 && (
                                     <div className="text-sm">
                                         <span className="font-medium">
-                                            Include: {" "}
+                                            Include:{" "}
                                         </span>
                                         {category.include_examples.join(", ")}
                                     </div>
@@ -415,7 +468,7 @@ export const CategoriesPanel = ({
                                 {category.exclude_examples.length > 0 && (
                                     <div className="text-sm">
                                         <span className="font-medium">
-                                            Exclude: {" "}
+                                            Exclude:{" "}
                                         </span>
                                         {category.exclude_examples.join(", ")}
                                     </div>

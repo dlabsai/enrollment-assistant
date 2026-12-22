@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@va/shared/components/ui/button";
+import { toast } from "@va/shared/components/ui/toast";
 import {
     Tooltip,
     TooltipContent,
@@ -8,7 +9,6 @@ import {
 } from "@va/shared/components/ui/tooltip";
 import { SearchCheck } from "lucide-react";
 import type { JSX } from "react";
-import { toast } from "sonner";
 
 import { useAuth } from "../../auth/contexts/auth-context";
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
@@ -50,11 +50,14 @@ const InvestigationButtonContent = ({
                 search: { chat: investigationId, message: undefined },
             });
         } catch (error_) {
-            toast.error(
-                error_ instanceof Error
-                    ? error_.message
-                    : "Failed to create investigation",
-            );
+            toast.add({
+                priority: "high",
+                title:
+                    error_ instanceof Error
+                        ? error_.message
+                        : "Failed to create investigation",
+                type: "error",
+            });
         }
     };
 
@@ -73,7 +76,7 @@ const InvestigationButtonContent = ({
                         type="button"
                         variant="ghost"
                     >
-                        <SearchCheck className="size-4" />
+                        <SearchCheck />
                         <span className="sr-only">Investigate response</span>
                     </Button>
                 }

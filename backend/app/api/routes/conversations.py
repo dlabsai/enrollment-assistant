@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from itertools import batched
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 from typing import cast as type_cast
 from urllib.parse import quote
 from uuid import UUID  # noqa: TC003
@@ -17,6 +17,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import (
     Float,
+    Row,
     String,
     and_,
     any_,
@@ -100,6 +101,27 @@ from app.models import (
     User,
 )
 from app.models import Rating as MessageRating
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+
+type _ConversationListRow = Row[
+    Conversation,
+    int,
+    int,
+    int,
+    str | None,
+    str | None,
+    bool | None,
+    str | None,
+    datetime,
+    int,
+    int,
+    str | None,
+    str | None,
+    float | None,
+]
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -247,7 +269,7 @@ class ConversationDetail(BaseModel):
     prompt_source: str | None = None
     user_name: str | None = None
     user_email: str | None = None
-    has_pending_generation_attempt: bool = False
+    pending_generation_attempt_id: UUID | None = None
 
 
 class ConversationListItem(BaseModel):
@@ -399,9 +421,7 @@ async def _get_generation_timing_by_message_id(
         )
     ).all()
     trace_to_message_id = {
-        trace_id: message_id
-        for message_id, trace_id in trace_rows
-        if message_id is not None and trace_id is not None
+        trace_id: message_id for message_id, trace_id in trace_rows if message_id is not None
     }
     if not trace_to_message_id:
         return {}
@@ -1602,7 +1622,7 @@ async def _list_internal_conversations(
         if not export_all:
             stmt = stmt.offset(page_params.offset).limit(page_params.limit)
 
-    rows = (await session.execute(stmt)).all()
+    rows = type_cast("Sequence[_ConversationListRow]", (await session.execute(stmt)).all())
     if page_ids is not None and not export_all:
         rows_by_id = {row[0].id: row for row in rows}
         rows = [
@@ -2012,19 +2032,18 @@ async def _build_internal_conversation_detail(
         for message in messages:
             feedback_by_message_id[message.id] = list(message.feedback)
 
-    has_pending_generation_attempt = False
+    pending_generation_attempt_id: UUID | None = None
     if conversation.user_id == current_user.id:
-        pending_attempt_id = await session.scalar(
+        pending_generation_attempt_id = await session.scalar(
             select(ChatGenerationAttempt.id)
             .where(
                 ChatGenerationAttempt.conversation_id == conversation_id,
                 ChatGenerationAttempt.user_id == current_user.id,
                 ChatGenerationAttempt.status == "pending",
             )
+            .order_by(ChatGenerationAttempt.created_at.desc())
             .limit(1)
         )
-        has_pending_generation_attempt = pending_attempt_id is not None
-
     updated_at = max((message.created_at for message in messages), default=conversation.created_at)
     response_cost_by_message_id: dict[UUID, float] = {}
     response_usage_by_message_id: dict[UUID, ConversationMessageResponseUsage] = {}
@@ -2172,7 +2191,7 @@ async def _build_internal_conversation_detail(
             if owner is not None
             else None
         ),
-        has_pending_generation_attempt=has_pending_generation_attempt,
+        pending_generation_attempt_id=pending_generation_attempt_id,
         investigation_source_conversation_id=conversation.investigation_source_conversation_id,
         investigation_source_message_id=conversation.investigation_source_message_id,
         investigation_source_feedback_id=conversation.investigation_source_feedback_id,

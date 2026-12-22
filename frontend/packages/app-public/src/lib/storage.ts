@@ -211,7 +211,8 @@ const generateUUID = (): string => crypto.randomUUID();
 
 export const getVisitorId = (): string => {
     try {
-        const existingVisitorId = localStorage.getItem(VISITOR_ID_KEY) ?? undefined;
+        const existingVisitorId =
+            localStorage.getItem(VISITOR_ID_KEY) ?? undefined;
         if (existingVisitorId !== undefined && existingVisitorId !== "") {
             return existingVisitorId;
         }

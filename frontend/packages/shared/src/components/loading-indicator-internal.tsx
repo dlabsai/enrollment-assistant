@@ -39,14 +39,12 @@ const serializeActivityValue = (value: unknown): string => {
 export const LoadingIndicator = ({
     isVisible,
     onTextShow,
-    messages,
     activityItems,
     activityLog,
     variant = "default",
     showHeader = true,
     showEmptyState = true,
 }: LoadingIndicatorProps): JSX.Element | undefined => {
-    void messages;
     const useAiElements = variant === "ai-elements";
     const resolvedActivityItems = useAiElements
         ? (activityItems ?? [])
@@ -292,7 +290,7 @@ export const LoadingIndicator = ({
                 {!useShimmer && (
                     <div className="bg-primary mt-1 h-[1em] w-[1em] flex-shrink-0 animate-pulse rounded-full" />
                 )}
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                     {resolvedActivityItems.map((item) => {
                         const isActive = item.status === "in_progress";
                         const isComplete = item.status === "complete";

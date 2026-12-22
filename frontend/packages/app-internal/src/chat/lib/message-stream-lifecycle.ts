@@ -1,7 +1,5 @@
 export type PrimaryMessageStreamOutcome =
-    | "pending"
-    | "assistant"
-    | "generation_failure";
+    "pending" | "assistant" | "generation_failure" | "sensitive_input";
 
 type TerminalPrimaryMessageStreamOutcome = Exclude<
     PrimaryMessageStreamOutcome,
@@ -13,7 +11,9 @@ export const recordPrimaryMessageStreamOutcome = (
     next: TerminalPrimaryMessageStreamOutcome,
 ): TerminalPrimaryMessageStreamOutcome => {
     if (current !== "pending") {
-        throw new TypeError("Message stream produced multiple primary outcomes");
+        throw new TypeError(
+            "Message stream produced multiple primary outcomes",
+        );
     }
     return next;
 };

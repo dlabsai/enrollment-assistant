@@ -154,15 +154,15 @@ def _model_response_metric(
     if requested_service_tier is not None:
         metric["request_service_tier"] = requested_service_tier
         metric["cost_basis"] = "standard"
+        response_service_tier = (message.provider_details or {}).get("service_tier")
+        if isinstance(response_service_tier, str) and response_service_tier:
+            metric["response_service_tier"] = response_service_tier
     if response_metadata is not None:
-        if response_metadata.service_tier is not None:
-            metric["response_service_tier"] = response_metadata.service_tier
-        if response_metadata.duration_ms is not None:
-            metric["provider_duration_ms"] = response_metadata.duration_ms
-            if response_metadata.duration_ms > 0:
-                metric["observed_output_tokens_per_second"] = output_tokens / (
-                    response_metadata.duration_ms / 1000
-                )
+        metric["provider_duration_ms"] = response_metadata.duration_ms
+        if response_metadata.duration_ms > 0:
+            metric["observed_output_tokens_per_second"] = output_tokens / (
+                response_metadata.duration_ms / 1000
+            )
 
     return metric, cost
 

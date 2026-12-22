@@ -54,12 +54,10 @@ const OtherFeedbacksPopover = ({
                                     type="button"
                                     variant="ghost"
                                 >
-                                    <Users
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
+                                    <Users aria-hidden="true" />
                                     <span className="sr-only">
-                                        {formatLocaleNumber(feedbacks.length)} other feedback
+                                        {formatLocaleNumber(feedbacks.length)}{" "}
+                                        other feedback
                                         {feedbacks.length === 1 ? "" : "s"}
                                     </span>
                                 </Button>
@@ -78,16 +76,16 @@ const OtherFeedbacksPopover = ({
                 align="start"
                 className="w-80"
             >
-                <div className="space-y-3">
+                <div className="flex flex-col gap-3">
                     <h4 className="font-medium">Other Feedback</h4>
-                    <ul className="space-y-2">
+                    <ul className="grid gap-2">
                         {feedbacks.map((item) => (
                             <li
                                 className="flex items-start gap-2 text-sm"
                                 key={item.id}
                             >
                                 {item.rating === "thumbs_up" ? (
-                                    <ThumbsUp className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                    <ThumbsUp className="text-success mt-0.5 size-4 shrink-0" />
                                 ) : (
                                     <ThumbsDown className="text-destructive mt-0.5 size-4 shrink-0" />
                                 )}
@@ -152,18 +150,18 @@ export const MessageFeedbackDetails = ({
     }
 
     return (
-        <ul className="border-border/70 bg-muted/30 w-full max-w-xl space-y-3 rounded-lg border px-3 py-2.5">
+        <ul className="border-border/70 bg-muted/30 grid w-full max-w-xl gap-3 rounded-lg border px-3 py-2.5">
             {allFeedbacks.map((item) => (
                 <li
                     className="flex items-start gap-2 text-sm"
                     key={item.id}
                 >
                     {item.rating === "thumbs_up" ? (
-                        <ThumbsUp className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <ThumbsUp className="text-success mt-0.5 size-4 shrink-0" />
                     ) : (
                         <ThumbsDown className="text-destructive mt-0.5 size-4 shrink-0" />
                     )}
-                    <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <div className="text-foreground font-medium">
                             {item.user_name}
                         </div>
@@ -311,7 +309,7 @@ export const MessageFeedback = ({
                                     aria-label="Thumbs up"
                                     className={
                                         currentRating === "thumbs_up"
-                                            ? "rounded-full bg-emerald-500/10 text-emerald-600 transition hover:bg-emerald-500/15 hover:text-emerald-600 dark:text-emerald-400 dark:hover:text-emerald-400"
+                                            ? "bg-success/10 text-success hover:bg-success/15 hover:text-success rounded-full transition"
                                             : "text-muted-foreground rounded-full transition"
                                     }
                                     disabled={isLoading}
@@ -322,10 +320,7 @@ export const MessageFeedback = ({
                                     type="button"
                                     variant="ghost"
                                 >
-                                    <ThumbsUp
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
+                                    <ThumbsUp aria-hidden="true" />
                                 </Button>
                             }
                         />
@@ -350,10 +345,7 @@ export const MessageFeedback = ({
                                     type="button"
                                     variant="ghost"
                                 >
-                                    <ThumbsDown
-                                        aria-hidden="true"
-                                        className="size-4"
-                                    />
+                                    <ThumbsDown aria-hidden="true" />
                                 </Button>
                             }
                         />
@@ -382,10 +374,7 @@ export const MessageFeedback = ({
                                         type="button"
                                         variant="ghost"
                                     >
-                                        <MessageSquareText
-                                            aria-hidden="true"
-                                            className="size-4"
-                                        />
+                                        <MessageSquareText aria-hidden="true" />
                                     </Button>
                                 }
                             />

@@ -44,7 +44,8 @@ const TestChatControls = (): JSX.Element => {
     return (
         <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="text-muted-foreground min-w-0 text-sm">
-                If you changed instructions, click New chat to test the latest instructions.
+                If you changed instructions, click New chat to test the latest
+                instructions.
             </span>
             <Button
                 onClick={resetTestChat}
@@ -138,7 +139,9 @@ const TestChatContent = (): JSX.Element => {
                     const chat = chatStore.getState().chats.get(testChatId);
                     if (chat?.promptSource !== "draft") {
                         chatStore.getState().clearCurrentChat();
-                        instructionsStore.getState().setTestChatState(undefined);
+                        instructionsStore
+                            .getState()
+                            .setTestChatState(undefined);
                         return;
                     }
                     persistCurrentDraftChat();

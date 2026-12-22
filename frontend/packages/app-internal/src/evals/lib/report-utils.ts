@@ -119,7 +119,7 @@ const formatPercent = (value: number | undefined): string => {
         return "-";
     }
     const pct = value * 100;
-    if (Number.isInteger(pct)) {
+    if (Number.isSafeInteger(pct)) {
         return `${formatLocaleNumber(pct)}%`;
     }
     return `${formatLocaleNumber(pct, {
@@ -224,13 +224,13 @@ export const buildOverallAverages = (
     }
 
     return {
-        assertions: [...assertionRates.entries()].map(([name, values]) => ({
+        assertions: [...assertionRates].map(([name, values]) => ({
             name,
             average:
                 values.reduce((total, value) => total + value, 0) /
                 values.length,
         })),
-        scores: [...scoreMeans.entries()].map(([name, values]) => ({
+        scores: [...scoreMeans].map(([name, values]) => ({
             name,
             average:
                 values.reduce((total, value) => total + value, 0) /
@@ -342,7 +342,7 @@ export const formatDeltaPercent = (value: number | undefined): string => {
     }
     const pct = value * 100;
     const formatted = formatLocaleNumber(pct, {
-        maximumFractionDigits: Number.isInteger(pct) ? 0 : 1,
+        maximumFractionDigits: Number.isSafeInteger(pct) ? 0 : 1,
     });
     const sign = pct > 0 ? "+" : "";
     return `${sign}${formatted}%`;
@@ -376,7 +376,7 @@ export const getDeltaClassName = (
     if (delta === undefined || delta === 0) {
         return "text-muted-foreground";
     }
-    const positiveClass = "text-emerald-600 dark:text-emerald-400";
+    const positiveClass = "text-success";
     if (positiveIsGood) {
         return delta > 0 ? positiveClass : "text-destructive";
     }

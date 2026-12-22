@@ -11,9 +11,8 @@ export interface AdoptionTimeSeriesPoint {
 export interface AdoptionSummary {
     new_accounts: number;
     active_new_accounts: number;
-    latest_daily_active_users: number;
     monthly_active_users: number;
-    average_daily_active_users: number;
+    average_daily_active_users: number | null;
     stickiness: number;
     time_granularity: TimeGranularity;
     series: AdoptionTimeSeriesPoint[];

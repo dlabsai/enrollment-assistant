@@ -15,6 +15,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@va/shared/components/ui/select";
+import { toast } from "@va/shared/components/ui/toast";
 import { SlidersHorizontal } from "lucide-react";
 import {
     Fragment,
@@ -25,7 +26,6 @@ import {
     useRef,
     useState,
 } from "react";
-import { toast } from "sonner";
 
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
 import { ModelSelectionDialogContent } from "../../components/model-selection-dialog-content";
@@ -303,11 +303,7 @@ export const EvalsRunCard = ({
             guardrailModel: runGuardrailModel,
             evaluationModel: runEvaluationModel,
         });
-    }, [
-        runChatbotModel,
-        runEvaluationModel,
-        runGuardrailModel,
-    ]);
+    }, [runChatbotModel, runEvaluationModel, runGuardrailModel]);
 
     useEffect(() => {
         writeStoredModelFavorites(favoriteModels);
@@ -454,7 +450,11 @@ export const EvalsRunCard = ({
             ? selectAssistantDraftBaseVersionId(instructionsState)
             : undefined;
         if (draftPromptTemplates?.length === 0) {
-            toast.error("No unsaved Assistant instruction draft is available");
+            toast.add({
+                priority: "high",
+                title: "No unsaved Assistant instruction draft is available",
+                type: "error",
+            });
             return;
         }
 
@@ -596,7 +596,7 @@ export const EvalsRunCard = ({
                 groups.set(provider, entries);
             }
         }
-        return [...groups.entries()].map(([provider, models]) => ({
+        return [...groups].map(([provider, models]) => ({
             provider,
             models: models.toSorted((left, right) => left.localeCompare(right)),
         }));
@@ -606,8 +606,8 @@ export const EvalsRunCard = ({
         modelTarget === "guardrails"
             ? runGuardrailModel
             : modelTarget === "judge"
-                ? runEvaluationModel
-                : runChatbotModel;
+              ? runEvaluationModel
+              : runChatbotModel;
 
     const setModelForTarget = (value: string): void => {
         if (modelTarget === "guardrails") {
@@ -646,11 +646,7 @@ export const EvalsRunCard = ({
             summary.push(`Judge: ${runEvaluationModel}`);
         }
         return summary;
-    }, [
-        runChatbotModel,
-        runEvaluationModel,
-        runGuardrailModel,
-    ]);
+    }, [runChatbotModel, runEvaluationModel, runGuardrailModel]);
 
     const hasModelOverrides = modelOverrideSummary.length > 0;
 
@@ -665,12 +661,7 @@ export const EvalsRunCard = ({
             }
         }
         return "";
-    }, [
-        modelPresets,
-        runChatbotModel,
-        runEvaluationModel,
-        runGuardrailModel,
-    ]);
+    }, [modelPresets, runChatbotModel, runEvaluationModel, runGuardrailModel]);
 
     const sortedPresets = useMemo(
         () =>
@@ -717,7 +708,11 @@ export const EvalsRunCard = ({
     const handleSavePreset = (): void => {
         const trimmed = presetName.trim();
         if (trimmed === "") {
-            toast.error("Preset name is required");
+            toast.add({
+                priority: "high",
+                title: "Preset name is required",
+                type: "error",
+            });
             return;
         }
         const nextPreset = buildPresetFromCurrent(trimmed);
@@ -728,12 +723,11 @@ export const EvalsRunCard = ({
             return [...withoutExisting, nextPreset];
         });
         setPresetName("");
-        toast.success(`Saved preset "${trimmed}"`);
+        toast.add({ title: `Saved preset "${trimmed}"`, type: "success" });
     };
 
     const openDeletePresetDialog = (name: string): void => {
-        const existing = modelPresets.find((preset) => preset.name === name);
-        if (!existing) {
+        if (!modelPresets.some((preset) => preset.name === name)) {
             return;
         }
         setDeletePresetName(name);
@@ -750,7 +744,7 @@ export const EvalsRunCard = ({
         );
         setDeletePresetOpen(false);
         setDeletePresetName(undefined);
-        toast.success(`Deleted preset "${name}"`);
+        toast.add({ title: `Deleted preset "${name}"`, type: "success" });
     };
 
     const selectedSuiteLabel =
@@ -783,8 +777,7 @@ export const EvalsRunCard = ({
               ? `Current unsaved Assistant draft based on ${draftBaseLabel}.`
               : "Selected saved internal Assistant version.";
     const instructionsSummary = `${instructionsSourceSummary} Applies to internal eval cases; public Chatbot cases keep their public instructions.`;
-    const runIsRunning =
-        runStatus === "start" || runStatus === "cancelling";
+    const runIsRunning = runStatus === "start" || runStatus === "cancelling";
     const runIsCancelling = runStatus === "cancelling";
 
     return (
@@ -901,11 +894,15 @@ export const EvalsRunCard = ({
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectGroup>
-                                        <SelectItem value={LIVE_INSTRUCTIONS_VALUE}>
+                                        <SelectItem
+                                            value={LIVE_INSTRUCTIONS_VALUE}
+                                        >
                                             Live instructions
                                         </SelectItem>
                                         {hasAssistantDraft && (
-                                            <SelectItem value={DRAFT_INSTRUCTIONS_VALUE}>
+                                            <SelectItem
+                                                value={DRAFT_INSTRUCTIONS_VALUE}
+                                            >
                                                 Unsaved draft
                                             </SelectItem>
                                         )}

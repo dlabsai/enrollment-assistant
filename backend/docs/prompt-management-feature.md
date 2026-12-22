@@ -23,18 +23,21 @@ Enable frontend admins to edit chatbot prompts with the following requirements:
 ```python
 class ChatbotVersion(Base):
     """Represents a specific version of the chatbot prompts configuration."""
-    version_number: int          # Auto-incrementing version number
-    name: str                    # Human-readable name
-    description: str | None      # Optional description of changes
-    is_deployed: bool            # Whether this version is currently active
-    created_by_id: UUID          # FK to User who created it
+
+    version_number: int  # Auto-incrementing version number
+    name: str  # Human-readable name
+    description: str | None  # Optional description of changes
+    is_deployed: bool  # Whether this version is currently active
+    created_by_id: UUID  # FK to User who created it
     prompts: list[PromptTemplate]  # Relationship to prompt overrides
+
 
 class PromptTemplate(Base):
     """Stores prompt template content that overrides disk-based templates."""
-    chatbot_version_id: UUID     # FK to ChatbotVersion
-    filename: str                # e.g., "chatbot_agent.j2"
-    content: str                 # The template content
+
+    chatbot_version_id: UUID  # FK to ChatbotVersion
+    filename: str  # e.g., "chatbot_agent.j2"
+    content: str  # The template content
 ```
 
 ### API Endpoints

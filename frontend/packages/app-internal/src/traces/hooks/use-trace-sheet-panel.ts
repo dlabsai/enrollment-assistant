@@ -119,7 +119,7 @@ export const useTraceSheetPanel = (): TraceSheetPanel => {
             let nextWidth: Exclude<TraceSheetDraftWidth, undefined> = expanded
                 ? "expanded"
                 : widthFraction;
-            const {pointerId} = event;
+            const { pointerId } = event;
             const previousUserSelect = document.body.style.userSelect;
             const previousCursor = document.body.style.cursor;
 

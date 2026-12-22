@@ -70,7 +70,7 @@ const TemplateItem = ({ filename }: TemplateItemProps): JSX.Element => {
     const { selectTemplate } = useInstructionsActions();
 
     const isSelected = selectedTemplate === filename;
-    const isModified = filename in drafts;
+    const isModified = Object.hasOwn(drafts, filename);
 
     return (
         <button
@@ -96,7 +96,7 @@ interface TemplatesGroupProps {
 }
 
 const TemplatesGroup = ({ section }: TemplatesGroupProps): JSX.Element => (
-    <div className="space-y-1">
+    <div className="flex flex-col gap-1">
         {section.templates.map((filename) => (
             <TemplateItem
                 filename={filename}
@@ -127,7 +127,7 @@ export const InstructionsSidebar = (): JSX.Element => {
                 viewportClassName="min-h-0 scroll-py-4 py-2 pl-2 pr-3"
                 viewportProps={{ style: { overflowX: "hidden" } }}
             >
-                <div className="space-y-3">
+                <div className="flex flex-col gap-3">
                     {sections.map((section) => {
                         const isActive = activeSectionId === section.id;
                         const isExpanded =
@@ -135,7 +135,7 @@ export const InstructionsSidebar = (): JSX.Element => {
 
                         return (
                             <Collapsible
-                                className="space-y-2"
+                                className="flex flex-col gap-2"
                                 key={section.id}
                                 onOpenChange={(open) => {
                                     setSectionExpanded(section.id, open);

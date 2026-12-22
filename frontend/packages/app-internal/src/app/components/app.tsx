@@ -3,50 +3,51 @@ import {
     SidebarInset,
     SidebarProvider,
 } from "@va/shared/components/ui/sidebar";
-import { Toaster } from "@va/shared/components/ui/sonner";
+import { toast, Toaster } from "@va/shared/components/ui/toast";
 import { UNIVERSITY_NAME } from "@va/shared/config";
 import { setDocumentTitle } from "@va/shared/lib/document-title";
 import { logger } from "@va/shared/lib/logger";
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 import { ErrorBoundary, type FallbackProps } from "react-error-boundary";
-import { toast } from "sonner";
 
 import { AuthPage } from "../../auth/components/auth-page";
 import { useAuth } from "../../auth/contexts/auth-context";
 import { AuthProvider } from "../../auth/contexts/auth-provider";
 import type { UserProfile } from "../../auth/types";
+import { NavSectionContext } from "../../components/nav-section-context";
 import { LoadingState, PageError } from "../../components/page-state";
 import { ThemeProvider } from "../../lib/theme-provider";
+import { UpdatesProvider } from "../../updates/contexts/updates-provider";
 import { type AppView, isAppView } from "../feature-flags";
+import { getNavSectionLabel } from "../nav-groups";
 import { canAccessView, getDefaultAccessibleView } from "../view-access";
 import { AppSidebar } from "./app-sidebar";
 
 const appViewTitle: Record<AppView, string> = {
     chat: "Chat",
-    chats: "Chats",
+    chats: "All chats",
     messages: "Messages",
     feedback: "Feedback",
     compliance: "Screenings",
-    investigate: "Investigate",
-    investigations: "Investigations",
-    usage: "Usage",
-    traces: "Traces",
-    analytics: "Chat Analytics",
-    "chat-insights": "Chat Topics & Sources",
+    investigate: "Investigation chat",
+    investigations: "All investigations",
+    usage: "Cost",
+    traces: "Main Traces",
+    analytics: "Overview",
+    "chat-insights": "Topics",
     quality: "Quality",
-    adoption: "User Analytics",
+    adoption: "Users",
     "public-analytics": "Public Analytics",
     evals: "Eval Runner",
     "eval-cases": "Eval Cases",
     "eval-reports": "Eval Reports",
     "eval-traces": "Eval Traces",
     instructions: "Instructions",
-    rag: "KB Builder",
-    "rag-jobs": "KB Builder Jobs",
-    "rag-viewer": "KB Viewer",
+    rag: "Builder",
     resources: "Resources",
     rbac: "Access Controls",
     settings: "Settings",
+    updates: "Updates",
 };
 
 const getRequestedView = (pathname: string): AppView | undefined => {
@@ -180,45 +181,52 @@ const AppContent = (): JSX.Element => {
                 error instanceof Error && error.message !== ""
                     ? error.message
                     : "Failed to log out. Please try again.";
-            toast.error(message);
+            toast.add({ priority: "high", title: message, type: "error" });
         }
     }, [logout]);
 
-    const content = authLoading ? (
-        <LoadingState className="h-screen" />
-    ) : user && redirectView !== undefined ? (
-        <LoadingState className="h-screen" />
-    ) : user ? (
-        <SidebarProvider
-            className="h-svh min-h-0 overflow-hidden"
-            onOpenChange={(open) => {
-                setSidebarOpen(open);
-                window.localStorage.setItem(
-                    "internal-sidebar-open",
-                    String(open),
-                );
-            }}
-            open={sidebarOpen}
-        >
-            <AppSidebar
-                activeView={activeView}
-                onLogout={handleLogout}
-                onViewChange={(view) => {
-                    void navigate({ to: `/${view}` });
-                }}
-                user={user}
-            />
-            <SidebarInset className="min-h-0 overflow-hidden">
-                <div className="flex min-h-0 flex-1 overflow-hidden">
-                    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-                        <Outlet />
-                    </div>
-                </div>
-            </SidebarInset>
-        </SidebarProvider>
-    ) : (
-        <AuthPage />
+    const navSection = useMemo(
+        () => getNavSectionLabel(activeView),
+        [activeView],
     );
+    const content =
+        authLoading || (user && redirectView !== undefined) ? (
+            <LoadingState className="h-screen" />
+        ) : user ? (
+            <UpdatesProvider key={user.id}>
+                <SidebarProvider
+                    className="h-svh min-h-0 overflow-hidden"
+                    onOpenChange={(open) => {
+                        setSidebarOpen(open);
+                        window.localStorage.setItem(
+                            "internal-sidebar-open",
+                            String(open),
+                        );
+                    }}
+                    open={sidebarOpen}
+                >
+                    <AppSidebar
+                        activeView={activeView}
+                        onLogout={handleLogout}
+                        onViewChange={(view) => {
+                            void navigate({ to: `/${view}` });
+                        }}
+                        user={user}
+                    />
+                    <SidebarInset className="min-h-0 overflow-hidden">
+                        <div className="flex min-h-0 flex-1 overflow-hidden">
+                            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+                                <NavSectionContext value={navSection}>
+                                    <Outlet />
+                                </NavSectionContext>
+                            </div>
+                        </div>
+                    </SidebarInset>
+                </SidebarProvider>
+            </UpdatesProvider>
+        ) : (
+            <AuthPage />
+        );
 
     return (
         <div className="h-screen min-h-screen overflow-hidden font-sans">

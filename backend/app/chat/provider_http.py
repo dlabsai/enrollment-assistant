@@ -8,7 +8,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, cast
 
-import httpx
+import httpx2
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 from app.core.config import settings
 from app.stress.http_protocol import CLIENT_START_NS_HEADER
 
-_provider_http_clients: dict[str, httpx.AsyncClient] = {}
+_provider_http_clients: dict[str, httpx2.AsyncClient] = {}
 _LOOPBACK_HOSTS = {"localhost", "127.0.0.1", "::1"}
 _PROVIDER_REQUEST_START_NS_EXTENSION = "demo.provider_request_start_ns"
 
@@ -24,8 +24,7 @@ _PROVIDER_REQUEST_START_NS_EXTENSION = "demo.provider_request_start_ns"
 @dataclass(frozen=True, slots=True)
 class ProviderResponseMetadata:
     provider_response_id: str
-    service_tier: str | None
-    duration_ms: float | None
+    duration_ms: float
 
 
 _provider_response_capture: ContextVar[list[ProviderResponseMetadata] | None] = ContextVar(
@@ -50,11 +49,11 @@ def capture_provider_response_metadata(
         _provider_response_capture.reset(token)
 
 
-def _is_responses_request(request: httpx.Request) -> bool:
+def _is_responses_request(request: httpx2.Request) -> bool:
     return request.method == "POST" and request.url.path.rstrip("/").endswith("/responses")
 
 
-async def mark_stress_request_start(request: httpx.Request) -> None:
+async def mark_stress_request_start(request: httpx2.Request) -> None:
     """Mark local fake-provider requests before HTTPX connection acquisition."""
     if (
         settings.STRESS_HTTP_PROVIDERS_ENABLED
@@ -64,14 +63,14 @@ async def mark_stress_request_start(request: httpx.Request) -> None:
         request.headers[CLIENT_START_NS_HEADER] = str(time.perf_counter_ns())
 
 
-async def mark_provider_request_start(request: httpx.Request) -> None:
+async def mark_provider_request_start(request: httpx2.Request) -> None:
     """Start timing an in-scope Responses request before connection acquisition."""
     if _provider_response_capture.get() is not None and _is_responses_request(request):
         request.extensions[_PROVIDER_REQUEST_START_NS_EXTENSION] = time.perf_counter_ns()
 
 
-async def capture_provider_response(response: httpx.Response) -> None:
-    """Capture response ID, applied tier, and duration without retaining provider content."""
+async def capture_provider_response(response: httpx2.Response) -> None:
+    """Capture correlation and complete-response timing for successful Responses calls."""
     records = _provider_response_capture.get()
     request = response.request
     if records is None or not response.is_success or not _is_responses_request(request):
@@ -91,22 +90,12 @@ async def capture_provider_response(response: httpx.Response) -> None:
     response_id = payload.get("id")
     if not isinstance(response_id, str) or not response_id.strip():
         return
-    raw_service_tier = payload.get("service_tier")
-    service_tier = (
-        raw_service_tier.strip()
-        if isinstance(raw_service_tier, str) and raw_service_tier.strip()
-        else None
-    )
     started_ns = request.extensions.get(_PROVIDER_REQUEST_START_NS_EXTENSION)
-    duration_ms = (
-        max((ended_ns - started_ns) / 1_000_000, 0.0) if isinstance(started_ns, int) else None
-    )
+    if not isinstance(started_ns, int):
+        return
+    duration_ms = max((ended_ns - started_ns) / 1_000_000, 0.0)
     records.append(
-        ProviderResponseMetadata(
-            provider_response_id=response_id.strip(),
-            service_tier=service_tier,
-            duration_ms=duration_ms,
-        )
+        ProviderResponseMetadata(provider_response_id=response_id.strip(), duration_ms=duration_ms)
     )
 
 
@@ -127,14 +116,14 @@ def _provider_tls_verification(provider_endpoint: str) -> bool | ssl.SSLContext:
     return True
 
 
-def get_provider_http_client(provider_endpoint: str) -> httpx.AsyncClient:
+def get_provider_http_client(provider_endpoint: str) -> httpx2.AsyncClient:
     """Return the process-local client shared by one provider endpoint."""
     client_key = provider_endpoint.rstrip("/")
     client = _provider_http_clients.get(client_key)
     if client is None or client.is_closed:
-        client = httpx.AsyncClient(
+        client = httpx2.AsyncClient(
             timeout=settings.LLM_REQUEST_TIMEOUT,
-            limits=httpx.Limits(
+            limits=httpx2.Limits(
                 max_connections=settings.PROVIDER_HTTP_MAX_CONNECTIONS,
                 max_keepalive_connections=settings.PROVIDER_HTTP_MAX_KEEPALIVE_CONNECTIONS,
             ),

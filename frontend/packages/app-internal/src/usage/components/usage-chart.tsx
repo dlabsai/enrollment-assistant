@@ -156,7 +156,7 @@ export const UsageChart = ({
                                     onItemToggle={toggleSeries}
                                 />
                             }
-                            verticalAlign="bottom"
+                            position="bottom"
                         />
                     </LineChart>
                 </ChartContainer>

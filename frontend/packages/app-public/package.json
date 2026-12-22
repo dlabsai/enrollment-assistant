@@ -9,19 +9,20 @@
         "build-stage": "pnpm -w exec tsc -b packages/app-public && vite build --mode public-stage",
         "build-prod": "pnpm -w exec tsc -b packages/app-public && vite build --mode public-prod",
         "type-check": "pnpm -w exec tsc -b --noEmit packages/app-public",
-        "lint": "eslint src vite.config.ts --fix --cache --cache-strategy content --cache-location ../../node_modules/.cache/eslint/app-public",
+        "lint": "eslint src vite.config.ts --cache --cache-strategy content --cache-location ../../node_modules/.cache/eslint/app-public",
+        "lint:fix": "eslint src vite.config.ts --fix --cache --cache-strategy content --cache-location ../../node_modules/.cache/eslint/app-public",
         "preview-local": "vite preview --mode public-local",
         "preview-stage": "vite preview --mode public-stage",
         "preview-prod": "vite preview --mode public-prod"
     },
     "dependencies": {
         "@va/shared": "workspace:*",
-        "lucide-react": "^1.7.0",
-        "nanoid": "^5.1.7",
-        "react": "^19.2.4",
-        "react-dom": "^19.2.4"
+        "lucide-react": "^1.61.0",
+        "nanoid": "^6.0.2",
+        "react": "^19.3.1",
+        "react-dom": "^19.3.1"
     },
     "devDependencies": {
-        "vite": "^8.0.3"
+        "vite": "^8.3.5"
     }
 }

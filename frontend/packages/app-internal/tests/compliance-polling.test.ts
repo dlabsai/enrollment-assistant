@@ -97,9 +97,7 @@ test("re-enabling a request waits for fresh data", async () => {
         });
     };
     try {
-        await act(async () =>
-            root.render(createElement(Probe, { load })),
-        );
+        await act(async () => root.render(createElement(Probe, { load })));
         assert.equal(host.textContent, "Ready1");
 
         await act(async () =>
@@ -107,9 +105,7 @@ test("re-enabling a request waits for fresh data", async () => {
         );
         assert.equal(host.textContent, "Ready");
 
-        await act(async () =>
-            root.render(createElement(Probe, { load })),
-        );
+        await act(async () => root.render(createElement(Probe, { load })));
         assert.equal(host.textContent, "Loading");
         assert.ok(complete);
         await act(async () => complete?.({ value: 2 }));

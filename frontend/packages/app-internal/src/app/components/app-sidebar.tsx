@@ -1,11 +1,17 @@
 import { Avatar, AvatarFallback } from "@va/shared/components/ui/avatar";
 import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger,
+} from "@va/shared/components/ui/collapsible";
+import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuGroup,
-    DropdownMenuLabel,
+    DropdownMenuItem,
     DropdownMenuRadioGroup,
     DropdownMenuRadioItem,
+    DropdownMenuSeparator,
     DropdownMenuSub,
     DropdownMenuSubContent,
     DropdownMenuSubTrigger,
@@ -17,11 +23,14 @@ import {
     SidebarFooter,
     SidebarGroup,
     SidebarGroupContent,
+    SidebarGroupLabel,
     SidebarHeader,
     SidebarMenu,
+    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarRail,
+    SidebarSeparator,
     useSidebar,
 } from "@va/shared/components/ui/sidebar";
 import {
@@ -30,46 +39,45 @@ import {
     TooltipTrigger,
 } from "@va/shared/components/ui/tooltip";
 import { UNIVERSITY_NAME } from "@va/shared/config";
+import { cn } from "@va/shared/lib/utils";
 import {
-    BarChart3,
-    Bot,
+    ChevronDown,
+    ChevronsUpDown,
     CircleHelp,
-    ClipboardCheck,
-    ClipboardList,
     Clock3,
-    Database,
-    Feather,
-    FileText,
     GraduationCap,
-    History,
-    KeyRound,
-    LibraryBig,
-    ListTree,
     LogOut,
     type LucideIcon,
-    MessageSquareText,
+    Megaphone,
+    Monitor,
     Moon,
+    Palette,
     PanelLeftIcon,
-    SearchCheck,
-    Settings,
-    ShieldAlert,
     Sun,
-    Tags,
-    ThumbsUp,
-    UserRoundCheck,
+    UserRoundPen,
 } from "lucide-react";
-import { type JSX, type MouseEvent, type PointerEvent, useState } from "react";
+import {
+    type JSX,
+    type MouseEvent,
+    type PointerEvent,
+    useEffect,
+    useState,
+} from "react";
 
-import { hasPermission } from "../../auth/lib/permissions";
 import type { UserProfile } from "../../auth/types";
-import { useTheme } from "../../lib/theme-context";
+import { type Theme, useTheme } from "../../lib/theme-context";
 import {
     getAppFormatMode,
     isAppFormatMode,
     setAppFormatMode,
 } from "../../lib/time-zone";
+import { useUpdates } from "../../updates/contexts/updates-context";
+import { formatUnreadCount } from "../../updates/lib/presentation";
 import { UserSettingsDialog } from "../../user-settings/components/user-settings-dialog";
 import type { AppView } from "../feature-flags";
+import { NAV_GROUPS } from "../nav-groups";
+import { loadOpenNavGroups, saveOpenNavGroups } from "../sidebar-nav-groups";
+import { canAccessView } from "../view-access";
 
 interface AppSidebarProps {
     activeView: AppView;
@@ -80,10 +88,18 @@ interface AppSidebarProps {
 
 // Keep low-frequency admin views out of sidebar navigation while direct route
 // access still resolves through normal permission checks.
-const HIDDEN_SIDEBAR_VIEWS = new Set<AppView>(["settings"]);
+const HIDDEN_SIDEBAR_VIEWS = new Set<AppView>(["chat-insights", "settings"]);
 const HELP_URL = String(import.meta.env.VITE_HELP_URL ?? "");
 const OPEN_SIDEBAR_LABEL = "Open sidebar";
 const CLOSE_SIDEBAR_LABEL = "Close sidebar";
+const NAV_GROUPING_THRESHOLD = 5;
+const THEME_OPTIONS = [
+    { value: "light", label: "Light", icon: Sun },
+    { value: "dark", label: "Dark", icon: Moon },
+    { value: "system", label: "System", icon: Monitor },
+] satisfies { value: Theme; label: string; icon: LucideIcon }[];
+const isTheme = (value: unknown): value is Theme =>
+    THEME_OPTIONS.some((option) => option.value === value);
 
 export const AppSidebar = ({
     activeView,
@@ -94,13 +110,11 @@ export const AppSidebar = ({
     const [suppressOpenSidebarTooltip, setSuppressOpenSidebarTooltip] =
         useState(false);
     const [userSettingsOpen, setUserSettingsOpen] = useState(false);
+    const [openNavGroups, setOpenNavGroups] = useState(loadOpenNavGroups);
     const formatMode = getAppFormatMode();
-    const { resolvedTheme, setTheme } = useTheme();
+    const { theme, setTheme } = useTheme();
     const { isMobile, state, toggleSidebar } = useSidebar();
-    const isDarkMode = resolvedTheme === "dark";
-    const themeLabel = isDarkMode
-        ? "Switch to light mode"
-        : "Switch to dark mode";
+    const { hasUnseenUpdate, unreadCount } = useUpdates();
     const initials = user.name
         .split(" ")
         .filter(Boolean)
@@ -111,7 +125,6 @@ export const AppSidebar = ({
         initials ||
         user.name.charAt(0).toUpperCase() ||
         user.email.charAt(0).toUpperCase();
-    const themeText = "Theme";
     const isCollapsed = state === "collapsed";
     const showDesktopTooltip = !isMobile;
     const showCollapsedTooltip = showDesktopTooltip && isCollapsed;
@@ -145,163 +158,46 @@ export const AppSidebar = ({
         }
     };
 
-    const navItems = [
-        {
-            id: "chat",
-            icon: Bot,
-            label: "Chat",
-            allowed: true,
-        },
-        {
-            id: "settings",
-            icon: Settings,
-            label: "Settings",
-            allowed: hasPermission(user, "access_settings"),
-        },
-        {
-            id: "chats",
-            icon: History,
-            label: "Chats",
-            allowed: hasPermission(user, "access_chats"),
-        },
-        {
-            id: "feedback",
-            icon: ThumbsUp,
-            label: "Feedback",
-            allowed: hasPermission(user, "access_chats"),
-        },
-        {
-            id: "messages",
-            icon: MessageSquareText,
-            label: "Messages",
-            allowed: hasPermission(user, "access_messages"),
-        },
-        {
-            id: "investigate",
-            icon: SearchCheck,
-            label: "Investigate",
-            allowed: hasPermission(user, "access_investigations"),
-        },
-        {
-            id: "investigations",
-            icon: SearchCheck,
-            label: "Investigations",
-            allowed: hasPermission(user, "access_investigations"),
-        },
-        {
-            id: "traces",
-            icon: ListTree,
-            label: "Traces",
-            allowed: hasPermission(user, "access_traces"),
-        },
-        {
-            id: "usage",
-            icon: BarChart3,
-            label: "Usage",
-            allowed: hasPermission(user, "access_usage"),
-        },
-        {
-            id: "analytics",
-            icon: BarChart3,
-            label: "Chat Analytics",
-            allowed: hasPermission(user, "access_analytics"),
-        },
-        {
-            id: "chat-insights",
-            icon: Tags,
-            label: "Topics & Sources",
-            allowed: hasPermission(user, "access_chat_insights"),
-        },
-        {
-            id: "quality",
-            icon: ShieldAlert,
-            label: "Quality",
-            allowed: hasPermission(user, "access_analytics"),
-        },
-        {
-            id: "adoption",
-            icon: UserRoundCheck,
-            label: "User Analytics",
-            allowed: hasPermission(user, "access_adoption"),
-        },
-        {
-            id: "public-analytics",
-            icon: BarChart3,
-            label: "Public Analytics",
-            allowed: hasPermission(user, "access_public_analytics"),
-        },
-        {
-            id: "rag-viewer",
-            icon: FileText,
-            label: "KB Viewer",
-            allowed: hasPermission(user, "access_rag_viewer"),
-        },
-        {
-            id: "resources",
-            icon: LibraryBig,
-            label: "Resources",
-            allowed: hasPermission(user, "access_resources"),
-        },
-        {
-            id: "rag",
-            icon: Database,
-            label: "KB Builder",
-            allowed: hasPermission(user, "access_rag"),
-        },
-        {
-            id: "rag-jobs",
-            icon: History,
-            label: "KB Builder Jobs",
-            allowed: hasPermission(user, "access_rag"),
-        },
-        {
-            id: "eval-cases",
-            icon: ClipboardList,
-            label: "Eval Cases",
-            allowed: hasPermission(user, "access_evals"),
-        },
-        {
-            id: "evals",
-            icon: ClipboardCheck,
-            label: "Eval Runner",
-            allowed: hasPermission(user, "access_evals"),
-        },
-        {
-            id: "eval-reports",
-            icon: FileText,
-            label: "Eval Reports",
-            allowed: hasPermission(user, "access_evals"),
-        },
-        {
-            id: "eval-traces",
-            icon: ListTree,
-            label: "Eval Traces",
-            allowed: hasPermission(user, "access_evals"),
-        },
-        {
-            id: "compliance",
-            icon: ClipboardCheck,
-            label: "Screenings",
-            allowed: hasPermission(user, "access_compliance"),
-        },
-        {
-            id: "instructions",
-            icon: Feather,
-            label: "Instructions",
-            allowed: hasPermission(user, "access_instructions"),
-        },
-        {
-            id: "rbac",
-            icon: KeyRound,
-            label: "Access Controls",
-            allowed: hasPermission(user, "access_rbac"),
-        },
-    ] satisfies {
-        id: AppView;
-        icon: LucideIcon;
-        label: string;
-        allowed: boolean;
-    }[];
+    const visibleNavGroups = NAV_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter(
+            (item) =>
+                canAccessView(item.id, user) &&
+                !HIDDEN_SIDEBAR_VIEWS.has(item.id),
+        ),
+    })).filter((group) => group.items.length > 0);
+    const visibleNavItemCount = visibleNavGroups.reduce(
+        (count, group) => count + group.items.length,
+        0,
+    );
+    const renderedNavGroups =
+        visibleNavItemCount > NAV_GROUPING_THRESHOLD
+            ? visibleNavGroups
+            : [
+                  {
+                      id: "navigation",
+                      label: undefined,
+                      items: visibleNavGroups.flatMap((group) => group.items),
+                  },
+              ];
+
+    // Opening a page expands its section so the active item is visible; the user can collapse it again.
+    const [expandedForView, setExpandedForView] = useState<AppView>();
+    if (expandedForView !== activeView) {
+        setExpandedForView(activeView);
+        const activeGroupId = NAV_GROUPS.find(
+            (group) =>
+                group.label !== undefined &&
+                group.items.some((item) => item.id === activeView),
+        )?.id;
+        if (activeGroupId !== undefined && !openNavGroups.has(activeGroupId)) {
+            setOpenNavGroups(new Set(openNavGroups).add(activeGroupId));
+        }
+    }
+
+    useEffect(() => {
+        saveOpenNavGroups(openNavGroups);
+    }, [openNavGroups]);
 
     return (
         <Sidebar collapsible="icon">
@@ -387,16 +283,59 @@ export const AppSidebar = ({
             </SidebarHeader>
 
             <SidebarContent>
-                <SidebarGroup>
-                    <SidebarGroupContent>
-                        <SidebarMenu>
-                            {navItems
-                                .filter(
-                                    (item) =>
-                                        item.allowed &&
-                                        !HIDDEN_SIDEBAR_VIEWS.has(item.id),
-                                )
-                                .map((item) => (
+                {renderedNavGroups.map((group) => (
+                    <Collapsible
+                        className="py-1"
+                        key={group.id}
+                        onOpenChange={(open) => {
+                            const next = new Set(openNavGroups);
+                            if (open) {
+                                next.add(group.id);
+                            } else {
+                                next.delete(group.id);
+                            }
+                            setOpenNavGroups(next);
+                        }}
+                        // Header-less sections cannot be toggled, so they stay expanded.
+                        open={
+                            group.label === undefined ||
+                            openNavGroups.has(group.id)
+                        }
+                        render={<SidebarGroup />}
+                    >
+                        {group.label !== undefined && showCollapsedTooltip && (
+                            <Tooltip>
+                                <TooltipTrigger
+                                    delay={0}
+                                    render={
+                                        <CollapsibleTrigger className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground mx-auto flex size-8 cursor-pointer items-center justify-center rounded-md" />
+                                    }
+                                >
+                                    <ChevronDown className="size-4 transition-transform not-in-[[data-panel-open]]:-rotate-90 in-[[data-panel-open]]:rotate-0" />
+                                    <span className="sr-only">
+                                        {group.label}
+                                    </span>
+                                </TooltipTrigger>
+                                <TooltipContent
+                                    align="center"
+                                    side="right"
+                                >
+                                    {group.label}
+                                </TooltipContent>
+                            </Tooltip>
+                        )}
+                        {group.label !== undefined && !showCollapsedTooltip && (
+                            <SidebarGroupLabel
+                                className="hover:bg-sidebar-accent hover:text-sidebar-accent-foreground w-full cursor-pointer justify-between"
+                                render={<CollapsibleTrigger />}
+                            >
+                                {group.label}
+                                <ChevronDown className="transition-transform not-in-[[data-panel-open]]:-rotate-90 in-[[data-panel-open]]:rotate-0" />
+                            </SidebarGroupLabel>
+                        )}
+                        <CollapsibleContent render={<SidebarGroupContent />}>
+                            <SidebarMenu>
+                                {group.items.map((item) => (
                                     <SidebarMenuItem key={item.id}>
                                         <SidebarMenuButton
                                             data-nav={item.id}
@@ -404,7 +343,11 @@ export const AppSidebar = ({
                                             onClick={() => {
                                                 onViewChange(item.id);
                                             }}
-                                            tooltip={item.label}
+                                            tooltip={
+                                                group.label === undefined
+                                                    ? item.label
+                                                    : `${group.label} > ${item.label}`
+                                            }
                                             type="button"
                                         >
                                             <item.icon />
@@ -412,20 +355,74 @@ export const AppSidebar = ({
                                         </SidebarMenuButton>
                                     </SidebarMenuItem>
                                 ))}
+                            </SidebarMenu>
+                        </CollapsibleContent>
+                    </Collapsible>
+                ))}
+            </SidebarContent>
+            <SidebarFooter>
+                <SidebarSeparator className="mx-0" />
+                <SidebarGroup className="p-0">
+                    <SidebarGroupContent>
+                        <SidebarMenu>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    data-nav="updates"
+                                    isActive={activeView === "updates"}
+                                    onClick={() => {
+                                        onViewChange("updates");
+                                    }}
+                                    tooltip="Updates"
+                                    type="button"
+                                >
+                                    <Megaphone
+                                        className={cn(
+                                            hasUnseenUpdate &&
+                                                "fill-update-unseen text-update-unseen",
+                                        )}
+                                    />
+                                    <span>Updates</span>
+                                </SidebarMenuButton>
+                                {unreadCount > 0 && (
+                                    <SidebarMenuBadge className="peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground bg-primary text-primary-foreground h-[22px] min-w-[22px] rounded-full px-1.5 text-xs font-semibold peer-data-[size=default]/menu-button:top-1">
+                                        <span aria-hidden="true">
+                                            {formatUnreadCount(unreadCount)}
+                                        </span>
+                                        <span className="sr-only">
+                                            {unreadCount} unread
+                                        </span>
+                                    </SidebarMenuBadge>
+                                )}
+                            </SidebarMenuItem>
+                            {HELP_URL && (
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton
+                                        render={
+                                            <a
+                                                href={HELP_URL}
+                                                rel="noopener noreferrer"
+                                                target="_blank"
+                                            />
+                                        }
+                                        tooltip="Help"
+                                    >
+                                        <CircleHelp />
+                                        <span>Help</span>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            )}
                         </SidebarMenu>
                     </SidebarGroupContent>
                 </SidebarGroup>
-            </SidebarContent>
-            <SidebarFooter>
                 <SidebarMenu>
                     <SidebarMenuItem>
-                        <Tooltip disabled={!showCollapsedTooltip}>
-                            <TooltipTrigger
-                                delay={0}
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
                                 render={
                                     <SidebarMenuButton
-                                        className="cursor-default"
+                                        className="data-popup-open:bg-sidebar-accent data-popup-open:text-sidebar-accent-foreground"
                                         size="lg"
+                                        tooltip={user.name}
                                         type="button"
                                     >
                                         <Avatar className="h-8 w-8 rounded-lg">
@@ -441,61 +438,52 @@ export const AppSidebar = ({
                                                 {user.email}
                                             </span>
                                         </div>
+                                        <ChevronsUpDown className="text-muted-foreground ml-auto" />
                                     </SidebarMenuButton>
                                 }
                             />
-                            <TooltipContent
-                                align="center"
-                                hidden={!showCollapsedTooltip}
-                                side="right"
+                            <DropdownMenuContent
+                                align="end"
+                                className="ring-foreground/20 min-w-56 rounded-lg shadow-xl ring-1"
+                                side={isMobile ? "bottom" : "right"}
+                                sideOffset={12}
                             >
-                                <div className="text-sm font-semibold">
-                                    {user.name}
-                                </div>
-                                <div className="text-muted-foreground text-xs">
-                                    {user.email}
-                                </div>
-                            </TooltipContent>
-                        </Tooltip>
-                    </SidebarMenuItem>
-                </SidebarMenu>
-                <SidebarMenu>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            onClick={() => {
-                                setUserSettingsOpen(true);
-                            }}
-                            tooltip="Settings"
-                            type="button"
-                        >
-                            <Settings />
-                            <span>Settings</span>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                    {user.group.slug === "dev" && (
-                        <SidebarMenuItem>
-                            <DropdownMenu>
-                                <DropdownMenuTrigger
-                                    render={
-                                        <SidebarMenuButton
-                                            tooltip="Developer settings"
-                                            type="button"
-                                        >
-                                            <Settings />
-                                            <span>Developer settings</span>
-                                        </SidebarMenuButton>
-                                    }
-                                />
-                                <DropdownMenuContent
-                                    align="end"
-                                    className="min-w-56 rounded-lg"
-                                    side={isMobile ? "bottom" : "right"}
-                                    sideOffset={4}
-                                >
-                                    <DropdownMenuGroup>
-                                        <DropdownMenuLabel>
-                                            Developer settings
-                                        </DropdownMenuLabel>
+                                <DropdownMenuGroup>
+                                    <DropdownMenuItem
+                                        onClick={() => {
+                                            setUserSettingsOpen(true);
+                                        }}
+                                    >
+                                        <UserRoundPen />
+                                        <span>Personal instructions</span>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuSub>
+                                        <DropdownMenuSubTrigger>
+                                            <Palette />
+                                            <span>Theme</span>
+                                        </DropdownMenuSubTrigger>
+                                        <DropdownMenuSubContent>
+                                            <DropdownMenuRadioGroup
+                                                onValueChange={(value) => {
+                                                    if (isTheme(value)) {
+                                                        setTheme(value);
+                                                    }
+                                                }}
+                                                value={theme}
+                                            >
+                                                {THEME_OPTIONS.map((option) => (
+                                                    <DropdownMenuRadioItem
+                                                        key={option.value}
+                                                        value={option.value}
+                                                    >
+                                                        <option.icon />
+                                                        {option.label}
+                                                    </DropdownMenuRadioItem>
+                                                ))}
+                                            </DropdownMenuRadioGroup>
+                                        </DropdownMenuSubContent>
+                                    </DropdownMenuSub>
+                                    {user.group.slug === "dev" && (
                                         <DropdownMenuSub>
                                             <DropdownMenuSubTrigger>
                                                 <Clock3 />
@@ -527,51 +515,21 @@ export const AppSidebar = ({
                                                 </DropdownMenuRadioGroup>
                                             </DropdownMenuSubContent>
                                         </DropdownMenuSub>
-                                    </DropdownMenuGroup>
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </SidebarMenuItem>
-                    )}
-                    {HELP_URL && (
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                render={
-                                    <a
-                                        href={HELP_URL}
-                                        rel="noopener noreferrer"
-                                        target="_blank"
-                                    />
-                                }
-                                tooltip="Help"
-                            >
-                                <CircleHelp />
-                                <span>Help</span>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    )}
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            onClick={() => {
-                                setTheme(isDarkMode ? "light" : "dark");
-                            }}
-                            tooltip={themeLabel}
-                            type="button"
-                        >
-                            {isDarkMode ? <Moon /> : <Sun />}
-                            <span>{themeText}</span>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            onClick={() => {
-                                void onLogout();
-                            }}
-                            tooltip="Logout"
-                            type="button"
-                        >
-                            <LogOut />
-                            <span>Logout</span>
-                        </SidebarMenuButton>
+                                    )}
+                                </DropdownMenuGroup>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuGroup>
+                                    <DropdownMenuItem
+                                        onClick={() => {
+                                            void onLogout();
+                                        }}
+                                    >
+                                        <LogOut />
+                                        <span>Logout</span>
+                                    </DropdownMenuItem>
+                                </DropdownMenuGroup>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </SidebarMenuItem>
                 </SidebarMenu>
             </SidebarFooter>

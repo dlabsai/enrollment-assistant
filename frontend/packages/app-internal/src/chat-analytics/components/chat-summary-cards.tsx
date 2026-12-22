@@ -1,4 +1,3 @@
-import { IconChartLine, IconMessage, IconMessages } from "@tabler/icons-react";
 import {
     Card,
     CardAction,
@@ -7,6 +6,7 @@ import {
     CardHeader,
     CardTitle,
 } from "@va/shared/components/ui/card";
+import { ChartLine, MessageSquare, MessagesSquare } from "lucide-react";
 import type { JSX } from "react";
 
 import { formatLocaleNumber } from "../../lib/number-format";
@@ -18,7 +18,7 @@ interface ChatSummaryCardsProps {
 
 const formatAvg = (value: number): string =>
     formatLocaleNumber(value, {
-        maximumFractionDigits: value % 1 === 0 ? 0 : 1,
+        maximumFractionDigits: Number.isSafeInteger(value) ? 0 : 1,
     });
 
 const cardGridClassName =
@@ -35,7 +35,7 @@ export const ChatSummaryCards = ({
                     {formatLocaleNumber(summary.total_conversations)}
                 </CardTitle>
                 <CardAction>
-                    <IconMessage className="text-muted-foreground size-5" />
+                    <MessageSquare className="text-muted-foreground size-5" />
                 </CardAction>
             </CardHeader>
             <CardContent className="text-muted-foreground text-sm">
@@ -49,7 +49,7 @@ export const ChatSummaryCards = ({
                     {formatLocaleNumber(summary.total_turns)}
                 </CardTitle>
                 <CardAction>
-                    <IconMessages className="text-muted-foreground size-5" />
+                    <MessagesSquare className="text-muted-foreground size-5" />
                 </CardAction>
             </CardHeader>
             <CardContent className="text-muted-foreground text-sm">
@@ -63,7 +63,7 @@ export const ChatSummaryCards = ({
                     {formatAvg(summary.avg_turns_per_conversation)}
                 </CardTitle>
                 <CardAction>
-                    <IconChartLine className="text-muted-foreground size-5" />
+                    <ChartLine className="text-muted-foreground size-5" />
                 </CardAction>
             </CardHeader>
             <CardContent className="text-muted-foreground text-sm">

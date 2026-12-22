@@ -20,6 +20,10 @@ import type {
     ModelOverrides,
     Rating,
 } from "../types";
+import type {
+    GenerationActivityStatus,
+    GenerationAgentStage,
+} from "./generation-activity";
 import type { GenerationAttemptRecord } from "./generation-attempt";
 import { parseServerGuardrailsFailures } from "./guardrails";
 import {
@@ -205,6 +209,12 @@ interface MessageStreamError {
 
 interface SendMessageCallbacks {
     onChatId: (chatId: string, chatTitle?: string) => void;
+    onSensitiveInputDetected: (payload: {
+        message: string;
+        redactedUserPrompt: string;
+        detectedCategories: string[];
+        redactionCount: number;
+    }) => void;
     onAssistantMessage: (payload: {
         assistantMessageId: string;
         content: string;
@@ -230,28 +240,20 @@ interface SendMessageCallbacks {
     onError: (error: MessageStreamError) => void;
 }
 
-type ChatTitleStage = "initial" | "post_assistant";
-
-type AgentStage = "chatbot" | "guardrails" | "investigation";
-
-type AgentStageStatus = "start" | "end" | "error";
-
-type ToolCallStatus = "start" | "end" | "error";
-
 type ThinkingStatus = "start" | "delta" | "end";
 
 interface AgentStageEvent {
     chatId: string;
-    stage: AgentStage;
-    status: AgentStageStatus;
+    stage: GenerationAgentStage;
+    status: GenerationActivityStatus;
     durationMs?: number;
     iteration?: number;
 }
 
 interface ToolCallEvent {
     chatId: string;
-    stage?: AgentStage;
-    status: ToolCallStatus;
+    stage?: GenerationAgentStage;
+    status: GenerationActivityStatus;
     toolCallId: string;
     toolName?: string;
     toolInput?: unknown;
@@ -265,16 +267,12 @@ interface ThinkingEvent {
     status: ThinkingStatus;
     thinkingId: string;
     content?: string;
-    stage?: AgentStage;
+    stage?: GenerationAgentStage;
     iteration?: number;
 }
 
 interface SendMessageStreamCallbacks extends SendMessageCallbacks {
-    onTitleUpdate: (
-        chatId: string,
-        title: string,
-        stage: ChatTitleStage,
-    ) => void;
+    onTitleUpdate: (chatId: string, title: string) => void;
     onAgentStage: (event: AgentStageEvent) => void;
     onToolCall: (event: ToolCallEvent) => void;
     onThinking: (event: ThinkingEvent) => void;
@@ -303,24 +301,29 @@ const parseSseEvent = (
     };
 };
 
-const parseSsePayload = (data: string): Record<string, unknown> | undefined => {
+const parseSseJson = (data: string): unknown => {
     try {
         const parsed: unknown = JSON.parse(data);
-        return isRecord(parsed) ? parsed : undefined;
-    } catch {
-        return undefined;
+        return parsed;
+    } catch (error) {
+        throw new TypeError("Invalid SSE event payload", { cause: error });
     }
 };
 
-const isAgentStage = (value: unknown): value is AgentStage =>
-    value === "chatbot" ||
-    value === "guardrails" ||
-    value === "investigation";
+const parseSsePayload = (data: string): Record<string, unknown> => {
+    const parsed = parseSseJson(data);
+    if (!isRecord(parsed)) {
+        throw new TypeError("Invalid SSE event payload");
+    }
+    return parsed;
+};
 
-const isAgentStageStatus = (value: unknown): value is AgentStageStatus =>
-    value === "start" || value === "end" || value === "error";
+const isAgentStage = (value: unknown): value is GenerationAgentStage =>
+    value === "chatbot" || value === "guardrails" || value === "investigation";
 
-const isToolCallStatus = (value: unknown): value is ToolCallStatus =>
+const isGenerationActivityStatus = (
+    value: unknown,
+): value is GenerationActivityStatus =>
     value === "start" || value === "end" || value === "error";
 
 const isThinkingStatus = (value: unknown): value is ThinkingStatus =>
@@ -515,380 +518,410 @@ export const sendMessageStream = async (
                 const parsed = parseSseEvent(rawEvent);
                 if (parsed.data !== "") {
                     const payload = parseSsePayload(parsed.data);
-                    if (payload) {
-                        switch (parsed.event) {
-                            case "conversation": {
-                                const chatId = payload.conversation_id;
-                                if (typeof chatId === "string") {
-                                    callbacks.onChatId(
-                                        chatId,
-                                        typeof payload.conversation_title ===
-                                            "string"
-                                            ? payload.conversation_title
-                                            : undefined,
-                                    );
-                                }
-                                break;
-                            }
-                            case "title_update": {
-                                const {
-                                    conversation_id: chatId,
-                                    title,
-                                    stage,
-                                } = payload;
-                                if (
-                                    typeof chatId === "string" &&
-                                    typeof title === "string" &&
-                                    (stage === "initial" ||
-                                        stage === "post_assistant")
-                                ) {
-                                    callbacks.onTitleUpdate(
-                                        chatId,
-                                        title,
-                                        stage,
-                                    );
-                                }
-                                break;
-                            }
-                            case "agent_stage": {
-                                const {
-                                    conversation_id: chatId,
-                                    stage,
-                                    status,
-                                    duration_ms: durationMs,
-                                    iteration,
-                                } = payload;
-                                if (
-                                    typeof chatId === "string" &&
-                                    isAgentStage(stage) &&
-                                    isAgentStageStatus(status)
-                                ) {
-                                    callbacks.onAgentStage({
-                                        chatId,
-                                        stage,
-                                        status,
-                                        durationMs:
-                                            typeof durationMs === "number"
-                                                ? durationMs
-                                                : undefined,
-                                        iteration:
-                                            typeof iteration === "number"
-                                                ? iteration
-                                                : undefined,
-                                    });
-                                }
-                                break;
-                            }
-                            case "tool_call": {
-                                const {
-                                    conversation_id: chatId,
-                                    tool_call_id: toolCallId,
-                                    status,
-                                    stage,
-                                    tool_name: toolName,
-                                    tool_input: toolInput,
-                                    tool_output: toolOutput,
-                                    tool_error_text: toolErrorText,
-                                    iteration,
-                                } = payload;
-                                if (
-                                    typeof chatId === "string" &&
-                                    typeof toolCallId === "string" &&
-                                    isToolCallStatus(status)
-                                ) {
-                                    callbacks.onToolCall({
-                                        chatId,
-                                        toolCallId,
-                                        status,
-                                        stage: isAgentStage(stage)
-                                            ? stage
-                                            : undefined,
-                                        toolName:
-                                            typeof toolName === "string"
-                                                ? toolName
-                                                : undefined,
-                                        toolInput,
-                                        toolOutput,
-                                        toolErrorText:
-                                            typeof toolErrorText === "string"
-                                                ? toolErrorText
-                                                : undefined,
-                                        iteration:
-                                            typeof iteration === "number"
-                                                ? iteration
-                                                : undefined,
-                                    });
-                                }
-                                break;
-                            }
-                            case "thinking": {
-                                const {
-                                    conversation_id: chatId,
-                                    status,
-                                    thinking_id: thinkingId,
-                                    content,
-                                    stage,
-                                    iteration,
-                                } = payload;
-                                if (
-                                    typeof chatId === "string" &&
-                                    typeof thinkingId === "string" &&
-                                    isThinkingStatus(status)
-                                ) {
-                                    callbacks.onThinking({
-                                        chatId,
-                                        status,
-                                        thinkingId,
-                                        content:
-                                            typeof content === "string"
-                                                ? content
-                                                : undefined,
-                                        stage: isAgentStage(stage)
-                                            ? stage
-                                            : undefined,
-                                        iteration:
-                                            typeof iteration === "number"
-                                                ? iteration
-                                                : undefined,
-                                    });
-                                }
-                                break;
-                            }
-                            case "assistant_message": {
-                                const messageId = payload.assistant_message_id;
-                                const content = payload.assistant_message;
-                                const parentMessageId =
-                                    payload.parent_message_id;
-                                const userMessageId = payload.user_message_id;
-                                const generationTimeMs =
-                                    payload.generation_time_ms;
-                                const generationTiming = isRecord(
-                                    payload.generation_timing,
-                                )
-                                    ? payload.generation_timing
-                                    : undefined;
-                                const responseCost = payload.response_cost;
-                                const responseUsage = isRecord(
-                                    payload.response_usage,
-                                )
-                                    ? payload.response_usage
-                                    : undefined;
-                                const responseCostBreakdown = isRecord(
-                                    payload.response_cost_breakdown,
-                                )
-                                    ? payload.response_cost_breakdown
-                                    : undefined;
-                                const guardrailsBlocked =
-                                    payload.guardrails_blocked;
-                                const guardrailsBlockedMessage =
-                                    payload.guardrails_blocked_message;
-                                const guardrailsFailures =
-                                    parseServerGuardrailsFailures(
-                                        payload.guardrails_failures,
-                                    );
-                                const toolSourcesUsed = parseMessageSourcesUsed(
-                                    payload.tool_sources_used,
-                                    "tool_sources_used",
+                    switch (parsed.event) {
+                        case "conversation": {
+                            const chatId = payload.conversation_id;
+                            if (typeof chatId === "string") {
+                                callbacks.onChatId(
+                                    chatId,
+                                    typeof payload.conversation_title ===
+                                        "string"
+                                        ? payload.conversation_title
+                                        : undefined,
                                 );
-                                const groundingSourcesUsed =
-                                    parseMessageSourcesUsed(
-                                        payload.grounding_sources_used,
-                                        "grounding_sources_used",
+                            }
+                            break;
+                        }
+                        case "title_update": {
+                            const {
+                                conversation_id: chatId,
+                                title,
+                                stage,
+                            } = payload;
+                            if (
+                                typeof chatId === "string" &&
+                                typeof title === "string" &&
+                                (stage === "initial" ||
+                                    stage === "post_assistant")
+                            ) {
+                                callbacks.onTitleUpdate(chatId, title);
+                            }
+                            break;
+                        }
+                        case "agent_stage": {
+                            const {
+                                conversation_id: chatId,
+                                stage,
+                                status,
+                                duration_ms: durationMs,
+                                iteration,
+                            } = payload;
+                            if (
+                                typeof chatId === "string" &&
+                                isAgentStage(stage) &&
+                                isGenerationActivityStatus(status)
+                            ) {
+                                callbacks.onAgentStage({
+                                    chatId,
+                                    stage,
+                                    status,
+                                    durationMs:
+                                        typeof durationMs === "number"
+                                            ? durationMs
+                                            : undefined,
+                                    iteration:
+                                        typeof iteration === "number"
+                                            ? iteration
+                                            : undefined,
+                                });
+                            }
+                            break;
+                        }
+                        case "tool_call": {
+                            const {
+                                conversation_id: chatId,
+                                tool_call_id: toolCallId,
+                                status,
+                                stage,
+                                tool_name: toolName,
+                                tool_input: toolInput,
+                                tool_output: toolOutput,
+                                tool_error_text: toolErrorText,
+                                iteration,
+                            } = payload;
+                            if (
+                                typeof chatId === "string" &&
+                                typeof toolCallId === "string" &&
+                                isGenerationActivityStatus(status)
+                            ) {
+                                callbacks.onToolCall({
+                                    chatId,
+                                    toolCallId,
+                                    status,
+                                    stage: isAgentStage(stage)
+                                        ? stage
+                                        : undefined,
+                                    toolName:
+                                        typeof toolName === "string"
+                                            ? toolName
+                                            : undefined,
+                                    toolInput,
+                                    toolOutput,
+                                    toolErrorText:
+                                        typeof toolErrorText === "string"
+                                            ? toolErrorText
+                                            : undefined,
+                                    iteration:
+                                        typeof iteration === "number"
+                                            ? iteration
+                                            : undefined,
+                                });
+                            }
+                            break;
+                        }
+                        case "thinking": {
+                            const {
+                                conversation_id: chatId,
+                                status,
+                                thinking_id: thinkingId,
+                                content,
+                                stage,
+                                iteration,
+                            } = payload;
+                            if (
+                                typeof chatId === "string" &&
+                                typeof thinkingId === "string" &&
+                                isThinkingStatus(status)
+                            ) {
+                                callbacks.onThinking({
+                                    chatId,
+                                    status,
+                                    thinkingId,
+                                    content:
+                                        typeof content === "string"
+                                            ? content
+                                            : undefined,
+                                    stage: isAgentStage(stage)
+                                        ? stage
+                                        : undefined,
+                                    iteration:
+                                        typeof iteration === "number"
+                                            ? iteration
+                                            : undefined,
+                                });
+                            }
+                            break;
+                        }
+                        case "sensitive_input_detected": {
+                            const {
+                                message,
+                                redacted_user_prompt: redactedUserPrompt,
+                                detected_categories: detectedCategories,
+                                redaction_count: redactionCount,
+                            } = payload;
+                            if (
+                                typeof message !== "string" ||
+                                typeof redactedUserPrompt !== "string" ||
+                                typeof redactionCount !== "number" ||
+                                !Number.isSafeInteger(redactionCount) ||
+                                redactionCount < 1 ||
+                                !Array.isArray(detectedCategories) ||
+                                detectedCategories.length === 0 ||
+                                !detectedCategories.every(
+                                    (category): category is string =>
+                                        typeof category === "string",
+                                )
+                            ) {
+                                throw new TypeError(
+                                    "Invalid sensitive_input_detected payload",
+                                );
+                            }
+                            primaryOutcome = recordPrimaryMessageStreamOutcome(
+                                primaryOutcome,
+                                "sensitive_input",
+                            );
+                            callbacks.onSensitiveInputDetected({
+                                message,
+                                redactedUserPrompt,
+                                detectedCategories,
+                                redactionCount,
+                            });
+                            break;
+                        }
+                        case "assistant_message": {
+                            const messageId = payload.assistant_message_id;
+                            const content = payload.assistant_message;
+                            const parentMessageId = payload.parent_message_id;
+                            const userMessageId = payload.user_message_id;
+                            const generationTimeMs = payload.generation_time_ms;
+                            const generationTiming = isRecord(
+                                payload.generation_timing,
+                            )
+                                ? payload.generation_timing
+                                : undefined;
+                            const responseCost = payload.response_cost;
+                            const responseUsage = isRecord(
+                                payload.response_usage,
+                            )
+                                ? payload.response_usage
+                                : undefined;
+                            const responseCostBreakdown = isRecord(
+                                payload.response_cost_breakdown,
+                            )
+                                ? payload.response_cost_breakdown
+                                : undefined;
+                            const guardrailsBlocked =
+                                payload.guardrails_blocked;
+                            const guardrailsBlockedMessage =
+                                payload.guardrails_blocked_message;
+                            const guardrailsFailures =
+                                parseServerGuardrailsFailures(
+                                    payload.guardrails_failures,
+                                );
+                            const toolSourcesUsed = parseMessageSourcesUsed(
+                                payload.tool_sources_used,
+                                "tool_sources_used",
+                            );
+                            const groundingSourcesUsed =
+                                parseMessageSourcesUsed(
+                                    payload.grounding_sources_used,
+                                    "grounding_sources_used",
+                                );
+                            const groundingSourceStatus =
+                                parseGroundingSourceStatus(
+                                    payload.grounding_source_status,
+                                );
+                            if (
+                                typeof messageId === "string" &&
+                                typeof content === "string"
+                            ) {
+                                primaryOutcome =
+                                    recordPrimaryMessageStreamOutcome(
+                                        primaryOutcome,
+                                        "assistant",
                                     );
-                                const groundingSourceStatus =
-                                    parseGroundingSourceStatus(
-                                        payload.grounding_source_status,
+                                callbacks.onAssistantMessage({
+                                    assistantMessageId: messageId,
+                                    content,
+                                    parentMessageId:
+                                        typeof parentMessageId === "string"
+                                            ? parentMessageId
+                                            : undefined,
+                                    userMessageId:
+                                        typeof userMessageId === "string"
+                                            ? userMessageId
+                                            : undefined,
+                                    generationTimeMs:
+                                        typeof generationTimeMs === "number"
+                                            ? generationTimeMs
+                                            : undefined,
+                                    responseCost:
+                                        typeof responseCost === "number"
+                                            ? responseCost
+                                            : undefined,
+                                    responseUsage:
+                                        responseUsage === undefined
+                                            ? undefined
+                                            : {
+                                                  inputTokens:
+                                                      typeof responseUsage.input_tokens ===
+                                                      "number"
+                                                          ? responseUsage.input_tokens
+                                                          : undefined,
+                                                  uncachedInputTokens:
+                                                      typeof responseUsage.uncached_input_tokens ===
+                                                      "number"
+                                                          ? responseUsage.uncached_input_tokens
+                                                          : undefined,
+                                                  cacheReadInputTokens:
+                                                      typeof responseUsage.cache_read_input_tokens ===
+                                                      "number"
+                                                          ? responseUsage.cache_read_input_tokens
+                                                          : undefined,
+                                                  outputTokens:
+                                                      typeof responseUsage.output_tokens ===
+                                                      "number"
+                                                          ? responseUsage.output_tokens
+                                                          : undefined,
+                                              },
+                                    responseCostBreakdown:
+                                        responseCostBreakdown === undefined
+                                            ? undefined
+                                            : {
+                                                  inputCost:
+                                                      typeof responseCostBreakdown.input_cost ===
+                                                      "number"
+                                                          ? responseCostBreakdown.input_cost
+                                                          : undefined,
+                                                  cacheReadInputCost:
+                                                      typeof responseCostBreakdown.cache_read_input_cost ===
+                                                      "number"
+                                                          ? responseCostBreakdown.cache_read_input_cost
+                                                          : undefined,
+                                                  outputCost:
+                                                      typeof responseCostBreakdown.output_cost ===
+                                                      "number"
+                                                          ? responseCostBreakdown.output_cost
+                                                          : undefined,
+                                              },
+                                    guardrailsFailures,
+                                    guardrailsBlocked:
+                                        typeof guardrailsBlocked === "boolean"
+                                            ? guardrailsBlocked
+                                            : undefined,
+                                    guardrailsBlockedMessage:
+                                        typeof guardrailsBlockedMessage ===
+                                        "string"
+                                            ? guardrailsBlockedMessage
+                                            : undefined,
+                                    toolSourcesUsed,
+                                    groundingSourcesUsed,
+                                    groundingSourceStatus,
+                                    generationTiming:
+                                        generationTiming === undefined
+                                            ? undefined
+                                            : {
+                                                  totalTimeMs:
+                                                      typeof generationTiming.total_time_ms ===
+                                                      "number"
+                                                          ? generationTiming.total_time_ms
+                                                          : undefined,
+                                                  chatbotTimeMs:
+                                                      typeof generationTiming.chatbot_time_ms ===
+                                                      "number"
+                                                          ? generationTiming.chatbot_time_ms
+                                                          : undefined,
+                                                  guardrailTimeMs:
+                                                      typeof generationTiming.guardrail_time_ms ===
+                                                      "number"
+                                                          ? generationTiming.guardrail_time_ms
+                                                          : undefined,
+                                                  chatbotTimesMs: Array.isArray(
+                                                      generationTiming.chatbot_times_ms,
+                                                  )
+                                                      ? generationTiming.chatbot_times_ms.filter(
+                                                            (
+                                                                item,
+                                                            ): item is number =>
+                                                                typeof item ===
+                                                                "number",
+                                                        )
+                                                      : undefined,
+                                                  guardrailTimesMs:
+                                                      Array.isArray(
+                                                          generationTiming.guardrail_times_ms,
+                                                      )
+                                                          ? generationTiming.guardrail_times_ms.filter(
+                                                                (
+                                                                    item,
+                                                                ): item is number =>
+                                                                    typeof item ===
+                                                                    "number",
+                                                            )
+                                                          : undefined,
+                                                  chatbotModel:
+                                                      typeof generationTiming.chatbot_model ===
+                                                      "string"
+                                                          ? generationTiming.chatbot_model
+                                                          : undefined,
+                                                  guardrailModel:
+                                                      typeof generationTiming.guardrail_model ===
+                                                      "string"
+                                                          ? generationTiming.guardrail_model
+                                                          : undefined,
+                                              },
+                                });
+                            }
+                            break;
+                        }
+                        case "grounding_sources": {
+                            const messageId = payload.assistant_message_id;
+                            const groundingSourcesUsed =
+                                parseMessageSourcesUsed(
+                                    payload.grounding_sources_used,
+                                    "grounding_sources_used",
+                                );
+                            const groundingSourceStatus =
+                                parseGroundingSourceStatus(
+                                    payload.grounding_source_status,
+                                );
+                            if (
+                                typeof messageId === "string" &&
+                                groundingSourcesUsed !== undefined &&
+                                groundingSourceStatus !== undefined &&
+                                groundingSourceStatus !== null
+                            ) {
+                                callbacks.onGroundingSources?.({
+                                    assistantMessageId: messageId,
+                                    groundingSourcesUsed,
+                                    groundingSourceStatus,
+                                });
+                            }
+                            break;
+                        }
+                        case "error": {
+                            const { code, message, retryable } = payload;
+                            if (
+                                code === "message_generation_failed" &&
+                                typeof message === "string" &&
+                                typeof retryable === "boolean"
+                            ) {
+                                primaryOutcome =
+                                    recordPrimaryMessageStreamOutcome(
+                                        primaryOutcome,
+                                        "generation_failure",
                                     );
-                                if (
-                                    typeof messageId === "string" &&
-                                    typeof content === "string"
-                                ) {
-                                    primaryOutcome =
-                                        recordPrimaryMessageStreamOutcome(
-                                            primaryOutcome,
-                                            "assistant",
-                                        );
-                                    callbacks.onAssistantMessage({
-                                        assistantMessageId: messageId,
-                                        content,
-                                        parentMessageId:
-                                            typeof parentMessageId === "string"
-                                                ? parentMessageId
-                                                : undefined,
-                                        userMessageId:
-                                            typeof userMessageId === "string"
-                                                ? userMessageId
-                                                : undefined,
-                                        generationTimeMs:
-                                            typeof generationTimeMs === "number"
-                                                ? generationTimeMs
-                                                : undefined,
-                                        responseCost:
-                                            typeof responseCost === "number"
-                                                ? responseCost
-                                                : undefined,
-                                        responseUsage:
-                                            responseUsage === undefined
-                                                ? undefined
-                                                : {
-                                                      inputTokens:
-                                                          typeof responseUsage.input_tokens ===
-                                                          "number"
-                                                              ? responseUsage.input_tokens
-                                                              : undefined,
-                                                      uncachedInputTokens:
-                                                          typeof responseUsage.uncached_input_tokens ===
-                                                          "number"
-                                                              ? responseUsage.uncached_input_tokens
-                                                              : undefined,
-                                                      cacheReadInputTokens:
-                                                          typeof responseUsage.cache_read_input_tokens ===
-                                                          "number"
-                                                              ? responseUsage.cache_read_input_tokens
-                                                              : undefined,
-                                                      outputTokens:
-                                                          typeof responseUsage.output_tokens ===
-                                                          "number"
-                                                              ? responseUsage.output_tokens
-                                                              : undefined,
-                                                  },
-                                        responseCostBreakdown:
-                                            responseCostBreakdown === undefined
-                                                ? undefined
-                                                : {
-                                                      inputCost:
-                                                          typeof responseCostBreakdown.input_cost ===
-                                                          "number"
-                                                              ? responseCostBreakdown.input_cost
-                                                              : undefined,
-                                                      cacheReadInputCost:
-                                                          typeof responseCostBreakdown.cache_read_input_cost ===
-                                                          "number"
-                                                              ? responseCostBreakdown.cache_read_input_cost
-                                                              : undefined,
-                                                      outputCost:
-                                                          typeof responseCostBreakdown.output_cost ===
-                                                          "number"
-                                                              ? responseCostBreakdown.output_cost
-                                                              : undefined,
-                                                  },
-                                        guardrailsFailures,
-                                        guardrailsBlocked:
-                                            typeof guardrailsBlocked ===
-                                            "boolean"
-                                                ? guardrailsBlocked
-                                                : undefined,
-                                        guardrailsBlockedMessage:
-                                            typeof guardrailsBlockedMessage ===
-                                            "string"
-                                                ? guardrailsBlockedMessage
-                                                : undefined,
-                                        toolSourcesUsed,
-                                        groundingSourcesUsed,
-                                        groundingSourceStatus,
-                                        generationTiming:
-                                            generationTiming === undefined
-                                                ? undefined
-                                                : {
-                                                      totalTimeMs:
-                                                          typeof generationTiming.total_time_ms ===
-                                                          "number"
-                                                              ? generationTiming.total_time_ms
-                                                              : undefined,
-                                                      chatbotTimeMs:
-                                                          typeof generationTiming.chatbot_time_ms ===
-                                                          "number"
-                                                              ? generationTiming.chatbot_time_ms
-                                                              : undefined,
-                                                      guardrailTimeMs:
-                                                          typeof generationTiming.guardrail_time_ms ===
-                                                          "number"
-                                                              ? generationTiming.guardrail_time_ms
-                                                              : undefined,
-                                                      chatbotTimesMs:
-                                                          Array.isArray(
-                                                              generationTiming.chatbot_times_ms,
-                                                          )
-                                                              ? generationTiming.chatbot_times_ms.filter(
-                                                                    (
-                                                                        item,
-                                                                    ): item is number =>
-                                                                        typeof item ===
-                                                                        "number",
-                                                                )
-                                                              : undefined,
-                                                      guardrailTimesMs:
-                                                          Array.isArray(
-                                                              generationTiming.guardrail_times_ms,
-                                                          )
-                                                              ? generationTiming.guardrail_times_ms.filter(
-                                                                    (
-                                                                        item,
-                                                                    ): item is number =>
-                                                                        typeof item ===
-                                                                        "number",
-                                                                )
-                                                              : undefined,
-                                                      chatbotModel:
-                                                          typeof generationTiming.chatbot_model ===
-                                                          "string"
-                                                              ? generationTiming.chatbot_model
-                                                              : undefined,
-                                                      guardrailModel:
-                                                          typeof generationTiming.guardrail_model ===
-                                                          "string"
-                                                              ? generationTiming.guardrail_model
-                                                              : undefined,
-                                                  },
-                                    });
-                                }
+                                callbacks.onError({
+                                    code,
+                                    message,
+                                    retryable,
+                                });
                                 break;
                             }
-                            case "grounding_sources": {
-                                const messageId = payload.assistant_message_id;
-                                const groundingSourcesUsed =
-                                    parseMessageSourcesUsed(
-                                        payload.grounding_sources_used,
-                                        "grounding_sources_used",
-                                    );
-                                const groundingSourceStatus =
-                                    parseGroundingSourceStatus(
-                                        payload.grounding_source_status,
-                                    );
-                                if (
-                                    typeof messageId === "string" &&
-                                    groundingSourcesUsed !== undefined &&
-                                    groundingSourceStatus !== undefined &&
-                                    groundingSourceStatus !== null
-                                ) {
-                                    callbacks.onGroundingSources?.({
-                                        assistantMessageId: messageId,
-                                        groundingSourcesUsed,
-                                        groundingSourceStatus,
-                                    });
-                                }
-                                break;
-                            }
-                            case "error": {
-                                const { code, message, retryable } = payload;
-                                if (
-                                    code === "message_generation_failed" &&
-                                    typeof message === "string" &&
-                                    typeof retryable === "boolean"
-                                ) {
-                                    primaryOutcome =
-                                        recordPrimaryMessageStreamOutcome(
-                                            primaryOutcome,
-                                            "generation_failure",
-                                        );
-                                    callbacks.onError({ code, message, retryable });
-                                    break;
-                                }
-                                throw new TypeError("Invalid SSE error payload");
-                            }
-                            default: {
-                                break;
-                            }
+                            throw new TypeError("Invalid SSE error payload");
+                        }
+                        default: {
+                            break;
                         }
                     }
                 }

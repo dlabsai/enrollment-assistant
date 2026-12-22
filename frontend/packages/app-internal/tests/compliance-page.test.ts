@@ -170,9 +170,16 @@ test("polling failures retain the current flag; access loss removes its evidence
         ],
     };
     api.get.mockImplementation(async (endpoint) => {
-        if (errors.has(endpoint)) throw errors.get(endpoint);
-        if (endpoint === base) return screening;
-        if (endpoint === detailUrl) return detail;
+        const error = errors.get(endpoint);
+        if (error !== undefined) {
+            throw error;
+        }
+        if (endpoint === base) {
+            return screening;
+        }
+        if (endpoint === detailUrl) {
+            return detail;
+        }
         return { items: [flagSummary], total: 1 };
     });
     const page = await mount(
@@ -201,10 +208,16 @@ test("polling failures retain the current flag; access loss removes its evidence
         await refresh();
         assert.match(page.host.textContent, /Connection interrupted/u);
         assert.match(page.host.textContent, /Screening service unavailable/u);
-        assert.equal(page.host.querySelector("mark")?.textContent, finding.evidence);
+        assert.equal(
+            page.host.querySelector("mark")?.textContent,
+            finding.evidence,
+        );
         errors.clear();
         await refresh();
-        assert.equal(page.host.querySelector("mark")?.textContent, finding.evidence);
+        assert.equal(
+            page.host.querySelector("mark")?.textContent,
+            finding.evidence,
+        );
 
         errors.set(
             detailUrl,
@@ -218,7 +231,9 @@ test("polling failures retain the current flag; access loss removes its evidence
         assert.equal(page.host.querySelector("mark"), null);
         assert.equal(
             [...page.host.querySelectorAll("button")].some(
-                (node) => node.textContent === "Confirm" || node.textContent === "Dismiss",
+                (node) =>
+                    node.textContent === "Confirm" ||
+                    node.textContent === "Dismiss",
             ),
             false,
         );
@@ -245,11 +260,16 @@ test("view instructions navigates immediately", async () => {
     const page = await mount("/compliance");
     try {
         await click("Instructions");
-        assert.equal(page.history.location.pathname, "/compliance/instructions");
+        assert.equal(
+            page.history.location.pathname,
+            "/compliance/instructions",
+        );
         assert.equal(page.history.location.search, "");
         assert.equal(button("Back to screenings").disabled, false);
         assert.equal(
-            page.host.querySelector('section[aria-label="Previous screenings"]'),
+            page.host.querySelector(
+                'section[aria-label="Previous screenings"]',
+            ),
             null,
         );
     } finally {
@@ -284,10 +304,13 @@ test("an instruction conflict preserves and explicitly rebases the draft", async
         assert.equal(endpoint, "/compliance/instructions");
         if (api.post.mock.calls.length === 1) {
             current = second;
-            throw Object.assign(new Error("409: The saved instructions have changed."), {
-                status: 409,
-                detail: "The saved instructions have changed.",
-            });
+            throw Object.assign(
+                new Error("409: The saved instructions have changed."),
+                {
+                    status: 409,
+                    detail: "The saved instructions have changed.",
+                },
+            );
         }
         current = third;
         return third;
@@ -298,10 +321,7 @@ test("an instruction conflict preserves and explicitly rebases the draft", async
         await typeTextarea(third.content);
         await click("Save");
 
-        assert.equal(
-            page.host.querySelector("textarea")?.value,
-            third.content,
-        );
+        assert.equal(page.host.querySelector("textarea")?.value, third.content);
         assert.match(page.host.textContent, /changed while you were editing/u);
         await click("Review latest saved instructions (Version 2)");
         assert.match(page.host.textContent, /Newest saved instructions\./u);
@@ -327,8 +347,12 @@ test("a deep-linked flag remains reviewable outside the current queue page", asy
         id: "88888888-8888-4888-8888-888888888888",
     };
     api.get.mockImplementation(async (endpoint) => {
-        if (endpoint === base) return screening;
-        if (endpoint === detailUrl) return flagDetail;
+        if (endpoint === base) {
+            return screening;
+        }
+        if (endpoint === detailUrl) {
+            return flagDetail;
+        }
         return { items: [otherFlag], total: 1 };
     });
     const page = await mount(
@@ -359,9 +383,15 @@ test("flag navigation waits for saves and respects unsaved comments", async () =
         },
     };
     api.get.mockImplementation(async (endpoint) => {
-        if (endpoint === base) return screening;
-        if (endpoint === detailUrl) return flagDetail;
-        if (endpoint === secondUrl) return secondDetail;
+        if (endpoint === base) {
+            return screening;
+        }
+        if (endpoint === detailUrl) {
+            return flagDetail;
+        }
+        if (endpoint === secondUrl) {
+            return secondDetail;
+        }
         return { items: [flagSummary, secondSummary], total: 2 };
     });
     let finishDecision: ((value: unknown) => void) | undefined;
@@ -461,8 +491,12 @@ test("flag navigation retains an inert review until the next flag replaces it", 
     const secondUrl = `${base}/flags/${secondFinding.id}`;
     let loadSecond: ((detail: typeof secondDetail) => void) | undefined;
     api.get.mockImplementation(async (endpoint) => {
-        if (endpoint === base) return screening;
-        if (endpoint === detailUrl) return firstDetail;
+        if (endpoint === base) {
+            return screening;
+        }
+        if (endpoint === detailUrl) {
+            return firstDetail;
+        }
         if (endpoint === secondUrl) {
             return new Promise<typeof secondDetail>((resolve) => {
                 loadSecond = resolve;
@@ -481,12 +515,15 @@ test("flag navigation retains an inert review until the next flag replaces it", 
     try {
         assert.ok(page.host.querySelector('section[aria-label="Flag review"]'));
         assert.equal(
-            page.host.querySelector('[role="separator"]')?.getAttribute(
-                "aria-orientation",
-            ),
+            page.host
+                .querySelector('[role="separator"]')
+                ?.getAttribute("aria-orientation"),
             "horizontal",
         );
-        assert.equal(page.host.querySelector("mark")?.textContent, finding.evidence);
+        assert.equal(
+            page.host.querySelector("mark")?.textContent,
+            finding.evidence,
+        );
         await click("Confirm");
         const decisionHistory = page.host.querySelector(
             'section[aria-label="Decision history"]',
@@ -503,8 +540,14 @@ test("flag navigation retains an inert review until the next flag replaces it", 
         assert.ok(pendingReview);
         assert.equal(pendingReview.getAttribute("aria-busy"), "true");
         assert.equal(pendingReview.hasAttribute("inert"), true);
-        assert.match(page.host.textContent, new RegExp(finding.explanation, "u"));
-        assert.equal(page.host.querySelector("mark")?.textContent, finding.evidence);
+        assert.match(
+            page.host.textContent,
+            new RegExp(finding.explanation, "u"),
+        );
+        assert.equal(
+            page.host.querySelector("mark")?.textContent,
+            finding.evidence,
+        );
         assert.ok(loadSecond);
         await act(async () => loadSecond?.(secondDetail));
         const loadedReview = page.host.querySelector(
@@ -521,7 +564,10 @@ test("flag navigation retains an inert review until the next flag replaces it", 
             page.host.querySelector('section[aria-label="Decision history"]'),
             null,
         );
-        assert.equal(page.host.querySelector("mark")?.textContent, secondEvidence);
+        assert.equal(
+            page.host.querySelector("mark")?.textContent,
+            secondEvidence,
+        );
         assert.equal(button("Confirm").disabled, false);
     } finally {
         await page.cleanup();
@@ -562,7 +608,9 @@ test("failed Chats show actionable reasons and retry only when useful", async ()
     };
     let displayed = failed;
     api.get.mockImplementation(async (endpoint) => {
-        if (endpoint === base) return displayed;
+        if (endpoint === base) {
+            return displayed;
+        }
         return { items: [], total: 0 };
     });
     api.post.mockImplementation(async () => {
@@ -588,24 +636,26 @@ test("failed Chats show actionable reasons and retry only when useful", async ()
         assert.match(page.host.textContent, /Provider failure/u);
         assert.match(page.host.textContent, /Long Chat/u);
         assert.match(page.host.textContent, /Review it manually/u);
-        assert.match(page.host.textContent, /attempt to change the screening instructions/u);
-        const anotherTryBadge = [...page.host.querySelectorAll("span")].find(
-            (candidate) => candidate.textContent?.trim() === "Another try may help",
+        assert.match(
+            page.host.textContent,
+            /attempt to change the screening instructions/u,
         );
-        assert.ok(anotherTryBadge);
-        assert.match(anotherTryBadge.className, /bg-amber-500\/10/u);
-        assert.doesNotMatch(
-            anotherTryBadge.className,
-            /bg-destructive|text-destructive/u,
+        const providerFailureRow = [...page.host.querySelectorAll("li")].find(
+            (candidate) =>
+                candidate.textContent?.includes("Provider failure") ?? false,
         );
+        assert.ok(providerFailureRow);
+        assert.match(providerFailureRow.textContent, /Another try may help/u);
         const jailbreakRow = [...page.host.querySelectorAll("li")].find(
             (candidate) =>
-                candidate.textContent?.includes("Jailbreak-classified Chat") ?? false,
+                candidate.textContent?.includes("Jailbreak-classified Chat") ??
+                false,
         );
         assert.ok(jailbreakRow);
         assert.equal(
             [...jailbreakRow.querySelectorAll("span")].some(
-                (candidate) => candidate.textContent?.trim() === "Another try may help",
+                (candidate) =>
+                    candidate.textContent?.trim() === "Another try may help",
             ),
             false,
         );
@@ -615,7 +665,10 @@ test("failed Chats show actionable reasons and retry only when useful", async ()
             `/compliance/screenings/${screening.id}/retry`,
             {},
         ]);
-        assert.match(page.host.textContent, /change the screening instructions/u);
+        assert.match(
+            page.host.textContent,
+            /change the screening instructions/u,
+        );
         assert.equal(
             [...page.host.querySelectorAll("button")].some(
                 (candidate) => candidate.textContent?.trim() === "Try again",
@@ -685,8 +738,12 @@ test("active screenings show chat-level progress", async () => {
 
 test("screenings present one flag queue with a primary next action", async () => {
     api.get.mockImplementation(async (endpoint) => {
-        if (endpoint === base) return screening;
-        if (endpoint === detailUrl) return flagDetail;
+        if (endpoint === base) {
+            return screening;
+        }
+        if (endpoint === detailUrl) {
+            return flagDetail;
+        }
         return { items: [flagSummary], total: 1 };
     });
     const page = await mount(`/compliance/screenings/${screening.id}`);
@@ -732,7 +789,10 @@ test("rolling screening periods use the time the dialog opens", async () => {
             ([endpoint]) => endpoint === "/compliance/screenings/preview",
         );
         assert.ok(firstPreview);
-        assert.equal((firstPreview[1] as { end: string }).end, firstOpen.toISOString());
+        assert.equal(
+            (firstPreview[1] as { end: string }).end,
+            firstOpen.toISOString(),
+        );
         await click("Close");
 
         vi.setSystemTime(secondOpen);

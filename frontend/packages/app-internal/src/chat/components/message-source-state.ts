@@ -1,4 +1,7 @@
-import type { GroundingSourceStatus, MessageSourceUsed } from "@va/shared/types";
+import type {
+    GroundingSourceStatus,
+    MessageSourceUsed,
+} from "@va/shared/types";
 import { useCallback, useState } from "react";
 
 export interface MessageSourcePanelMessage {
@@ -17,12 +20,12 @@ export interface MessageSourcePanelState {
 }
 
 export const useMessageSourcePanelState = (): MessageSourcePanelState => {
-    const [sourcesOpenMessageIds, setSourcesOpenMessageIds] = useState<Set<string>>(
-        () => new Set(),
-    );
-    const [toolSourcesOpenMessageIds, setToolSourcesOpenMessageIds] = useState<Set<string>>(
-        () => new Set(),
-    );
+    const [sourcesOpenMessageIds, setSourcesOpenMessageIds] = useState<
+        Set<string>
+    >(() => new Set());
+    const [toolSourcesOpenMessageIds, setToolSourcesOpenMessageIds] = useState<
+        Set<string>
+    >(() => new Set());
 
     const toggleSourcesPanel = useCallback((messageId: string): void => {
         setSourcesOpenMessageIds((current) => {

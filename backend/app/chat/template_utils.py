@@ -2,6 +2,7 @@ import asyncio
 from typing import TYPE_CHECKING
 
 from jinja2 import BaseLoader, Environment, FileSystemLoader
+from jinja2.sandbox import ImmutableSandboxedEnvironment
 from sqlalchemy import select
 
 from app.core.db import get_session
@@ -76,14 +77,18 @@ class DatabaseOverrideLoader(BaseLoader):
         return list(disk_templates | db_templates)
 
 
+# Instruction templates are editable in the app, so every environment is sandboxed:
+# template text must never reach Python internals.
 def create_jinja_environment(template_dir: Path, *, is_internal: bool = False) -> Environment:
-    return Environment(loader=InternalTemplateLoader(template_dir, is_internal=is_internal))
+    return ImmutableSandboxedEnvironment(
+        loader=InternalTemplateLoader(template_dir, is_internal=is_internal)
+    )
 
 
 def create_jinja_environment_with_db(
     template_dir: Path, db_templates: dict[str, str], *, is_internal: bool = False
 ) -> Environment:
-    return Environment(
+    return ImmutableSandboxedEnvironment(
         loader=DatabaseOverrideLoader(template_dir, db_templates, is_internal=is_internal)
     )
 
@@ -207,4 +212,6 @@ def clear_deployed_templates_cache() -> None:
     _template_cache_generation += 1
     _deployed_templates_cache.clear()
     _version_templates_cache.clear()
+    _deployed_template_load_locks.clear()
+    _version_template_load_locks.clear()
     _jinja_environments.clear()

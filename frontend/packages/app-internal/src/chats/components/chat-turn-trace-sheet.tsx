@@ -71,14 +71,14 @@ export const ChatTurnTraceSheet = ({
                     "flex flex-col gap-4 p-0",
                     TRACE_SHEET_WIDTH_CLASS,
                     traceSheetPanel.isResizing &&
-                        "select-none !transition-none",
+                        "!transition-none select-none",
                 )}
                 initialFocus={false}
                 style={traceSheetPanel.panelStyle}
             >
                 <SheetHeader className="border-b px-4 py-4">
                     <div className="flex items-start justify-between gap-4">
-                        <div className="space-y-1">
+                        <div className="flex flex-col gap-1">
                             <SheetTitle>Chat Turn Trace</SheetTitle>
                             <SheetDescription>
                                 {hasMessageId
@@ -105,9 +105,9 @@ export const ChatTurnTraceSheet = ({
                                                 variant="outline"
                                             >
                                                 {traceSheetPanel.isExpanded ? (
-                                                    <Minimize2 className="size-4" />
+                                                    <Minimize2 />
                                                 ) : (
-                                                    <Maximize2 className="size-4" />
+                                                    <Maximize2 />
                                                 )}
                                             </Button>
                                         }
@@ -133,7 +133,7 @@ export const ChatTurnTraceSheet = ({
                                                 type="button"
                                                 variant="outline"
                                             >
-                                                <ExternalLink className="size-4" />
+                                                <ExternalLink />
                                             </Button>
                                         }
                                     />
@@ -151,7 +151,7 @@ export const ChatTurnTraceSheet = ({
                                                 type="button"
                                                 variant="outline"
                                             >
-                                                <RefreshCw className="size-4" />
+                                                <RefreshCw />
                                             </Button>
                                         }
                                     />

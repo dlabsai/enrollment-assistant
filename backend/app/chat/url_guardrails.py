@@ -46,6 +46,8 @@ _BARE_DOMAIN_PATTERN = re.compile(
     rf"(?:[/?#]{_URL_TOKEN_CHARACTER}*)?",
     re.IGNORECASE,
 )
+# Polish abbreviation for "między innymi" ("among others").
+_POLISH_AMONG_OTHERS_ABBREVIATION = "m.in"
 _URL_EXTRACTOR_PATTERNS = (
     _HTTP_URL_PATTERN,
     _MAILTO_PATTERN,
@@ -78,7 +80,7 @@ _TRACKING_QUERY_PARAM_NAMES = frozenset(
     }
 )
 _TRACKING_QUERY_PARAM_PREFIXES = ("_ga_", "_gac_", "_gcl_", "hsa_", "mtm_", "utm_")
-_URL_REGISTRY_VERSION = "v10"
+_URL_REGISTRY_VERSION = "v11"
 _URL_REGISTRY_CACHE_TTL_SECONDS = 60.0
 
 
@@ -117,6 +119,12 @@ def extract_urls(text: str) -> list[str]:
     for pattern in _URL_EXTRACTOR_PATTERNS:
         for match in pattern.finditer(text):
             raw_value = match.group(0)
+            if (
+                pattern is _BARE_DOMAIN_PATTERN
+                and raw_value.lower() == _POLISH_AMONG_OTHERS_ABBREVIATION
+                and text[match.end() : match.end() + 1] == "."
+            ):
+                continue
             cleaned_value = raw_value.rstrip(_TRAILING_URL_PUNCTUATION)
             if cleaned_value == "":
                 continue

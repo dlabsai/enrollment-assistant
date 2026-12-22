@@ -381,12 +381,10 @@ export const EvalsReportsPage = (): JSX.Element => {
     }, [reportOptions]);
 
     const compareTypeOptions = useMemo(() => {
-        const entries = [...groupedCompareReports.entries()].map(
-            ([name, items]) => ({
-                name,
-                latestAt: new Date(items[0].generatedAt).getTime(),
-            }),
-        );
+        const entries = [...groupedCompareReports].map(([name, items]) => ({
+            name,
+            latestAt: new Date(items[0].generatedAt).getTime(),
+        }));
         entries.sort((left, right) => right.latestAt - left.latestAt);
         return entries.map((entry) => entry.name);
     }, [groupedCompareReports]);

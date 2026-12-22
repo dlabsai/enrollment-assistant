@@ -19,11 +19,10 @@ export const APP_VIEWS = [
     "eval-traces",
     "instructions",
     "rag",
-    "rag-jobs",
-    "rag-viewer",
     "resources",
     "rbac",
     "settings",
+    "updates",
 ] as const;
 
 export type AppView = (typeof APP_VIEWS)[number];

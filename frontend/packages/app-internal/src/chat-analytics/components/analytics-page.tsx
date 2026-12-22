@@ -9,6 +9,7 @@ import { type JSX, useEffect, useMemo, useState } from "react";
 
 import { canAccessView } from "../../app/view-access";
 import { useAuth } from "../../auth/contexts/auth-context";
+import { ChatInsightsSection } from "../../chat-insights/components/chat-insights-page";
 import { useDashboardUserFilter } from "../../chats/hooks/use-dashboard-user-filter";
 import { parseStoredUserFilter } from "../../chats/lib/user-filter-options";
 import type { ChatUserOption } from "../../chats/types";
@@ -151,6 +152,8 @@ export const AnalyticsPage = (): JSX.Element => {
     const [customRange, setCustomRange] = useState<CustomTimeRange>(() =>
         parseStoredCustomRange(storedFilters?.customRange),
     );
+    // Bumped by Refresh so the Topics section below reloads with the charts.
+    const [refreshToken, setRefreshToken] = useState(0);
     const { appliedRange, summary, loading, hasLoaded, error, refresh } =
         useChatAnalyticsData(
             platform,
@@ -208,7 +211,7 @@ export const AnalyticsPage = (): JSX.Element => {
 
     return (
         <PageShell variant="dashboard">
-            <PageHeader title="Chat Analytics">
+            <PageHeader title="Overview">
                 <UserFilterPopover
                     label={userFilter.label}
                     loading={userFilter.loading}
@@ -263,7 +266,10 @@ export const AnalyticsPage = (): JSX.Element => {
                     Clear
                 </Button>
                 <Button
-                    onClick={refresh}
+                    onClick={() => {
+                        refresh();
+                        setRefreshToken((token) => token + 1);
+                    }}
                     variant="outline"
                 >
                     <RefreshCw data-icon="inline-start" />
@@ -325,6 +331,14 @@ export const AnalyticsPage = (): JSX.Element => {
                 />
                 <TurnsByHourChart data={summary.hourly_activity} />
             </PageSection>
+
+            {canAccessView("chat-insights", user) && (
+                <ChatInsightsSection
+                    customRange={customRange}
+                    refreshToken={refreshToken}
+                    timeRange={timeRange}
+                />
+            )}
         </PageShell>
     );
 };

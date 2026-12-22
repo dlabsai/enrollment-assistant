@@ -16,7 +16,7 @@ export default defineConfig(({ command, mode }) => {
         ? rawEnvironment
         : "local";
     const outDirectory = path.resolve(
-        __dirname,
+        import.meta.dirname,
         `../../dist-public-${normalizedEnvironment}`,
     );
     const shouldAnalyze =
@@ -25,7 +25,7 @@ export default defineConfig(({ command, mode }) => {
     const base = env.VITE_PUBLIC_WIDGET_BASE_PATH || "/chat-widget/";
 
     const nodeEnv = command === "build" ? "production" : "development";
-    const sharedRoot = path.resolve(__dirname, "../shared/src");
+    const sharedRoot = path.resolve(import.meta.dirname, "../shared/src");
     const terserOptions: MinifyOptions | undefined = undefined;
 
     return {
@@ -44,7 +44,7 @@ export default defineConfig(({ command, mode }) => {
         ],
         resolve: {
             alias: createSharedAliases({
-                appRoot: __dirname,
+                appRoot: import.meta.dirname,
                 sharedRoot,
             }),
         },
@@ -53,13 +53,16 @@ export default defineConfig(({ command, mode }) => {
             __APP_FLAVOR__: JSON.stringify("public"),
             "process.env.NODE_ENV": JSON.stringify(nodeEnv),
         },
-        publicDir: path.resolve(__dirname, "../shared/public"),
+        publicDir: path.resolve(import.meta.dirname, "../shared/public"),
         base,
         ...(command === "build"
             ? {
                   build: {
                       lib: {
-                          entry: path.resolve(__dirname, "./src/main.tsx"),
+                          entry: path.resolve(
+                              import.meta.dirname,
+                              "./src/main.tsx",
+                          ),
                           name: "ChatWidget",
                           fileName: (): string => "chat-widget.js",
                           formats: ["iife"] as LibraryFormats[],

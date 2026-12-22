@@ -158,10 +158,7 @@ export const buildSections = (diskTemplates: PromptFile[]): AdminSection[] => {
             .filter((filename) => templateSet.has(filename));
         if (templates.length > 0) {
             sections.push({
-                id: createSectionId(
-                    definition.key,
-                    INTERNAL_PROMPT_PLATFORM,
-                ),
+                id: createSectionId(definition.key, INTERNAL_PROMPT_PLATFORM),
                 label: `${definition.label} (${formatScopeLabel(INTERNAL_PROMPT_PLATFORM)})`,
                 platform: INTERNAL_PROMPT_PLATFORM,
                 templates,

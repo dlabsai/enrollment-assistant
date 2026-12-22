@@ -9,6 +9,7 @@ import {
     CardTitle,
 } from "@va/shared/components/ui/card";
 import { Textarea } from "@va/shared/components/ui/textarea";
+import { toast } from "@va/shared/components/ui/toast";
 import { isApiError } from "@va/shared/lib/api-client";
 import {
     type JSX,
@@ -17,7 +18,6 @@ import {
     useRef,
     useState,
 } from "react";
-import { toast } from "sonner";
 
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
 import { formatTableTimestamp } from "../../lib/date-format";
@@ -83,18 +83,23 @@ export const FindingCard = ({
             setSaved(result);
             setComment("");
             setChanging(false);
-            toast.success(
-                decision === "confirmed" ? "Flag confirmed." : "Flag dismissed.",
-            );
+            toast.add({
+                title:
+                    decision === "confirmed"
+                        ? "Flag confirmed."
+                        : "Flag dismissed.",
+                type: "success",
+            });
             onSaved();
         } catch (error_) {
             if (isApiError(error_) && error_.status === 412) {
                 setSaved(undefined);
                 setChanging(true);
                 onReload();
-                toast.info(
-                    "Decision changed. Review the latest decision; your comment is still here.",
-                );
+                toast.add({
+                    title: "Decision changed. Review the latest decision; your comment is still here.",
+                    type: "info",
+                });
                 return;
             }
             setError(
@@ -126,7 +131,7 @@ export const FindingCard = ({
                 <FindingCategoryBadges categories={finding.categories} />
             </CardHeader>
             <CardContent
-                className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto [scrollbar-gutter:stable]"
+                className="flex min-h-0 flex-1 [scrollbar-gutter:stable] flex-col gap-3 overflow-y-auto"
                 ref={contentRef}
             >
                 <CardDescription className="text-base break-words whitespace-pre-wrap">

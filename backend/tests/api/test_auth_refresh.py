@@ -1,12 +1,13 @@
 from uuid import uuid4
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from passlib.context import CryptContext
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.routes import auth as auth_routes
+from app.core import login_throttle
 from app.core.config import settings
 from app.core.entra_identity import EntraIdentity
 from app.core.rbac import SystemGroupSlug, get_group_for_slug
@@ -108,6 +109,31 @@ async def test_login_sets_refresh_cookie_and_refresh_rotates_token(
 
 
 @pytest.mark.asyncio
+async def test_login_locks_email_after_repeated_wrong_passwords(
+    transactional_session: AsyncSession,
+) -> None:
+    password = "StrongPassword123"  # noqa: S105
+    email = f"throttle-{uuid4()}@example.com"
+    await _create_user(transactional_session, email=email, password=password)
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        failures = [
+            await client.post(
+                "/api/auth/login", json={"email": email, "password": "WrongPassword123"}
+            )
+            for _ in range(login_throttle.MAX_FAILURES)
+        ]
+        locked = await client.post(
+            "/api/auth/login", json={"email": email.upper(), "password": password}
+        )
+
+    assert [response.status_code for response in failures] == [401] * len(failures)
+    assert locked.status_code == 429
+
+
+@pytest.mark.asyncio
 async def test_logout_revokes_refresh_token_and_clears_cookie(
     transactional_session: AsyncSession,
 ) -> None:
@@ -152,6 +178,38 @@ async def test_logout_revokes_refresh_token_and_clears_cookie(
         )
     )
     assert token is not None
+
+
+@pytest.mark.asyncio
+async def test_logout_accepts_origin_matching_configured_regex(
+    transactional_session: AsyncSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    password = "AnotherStrongPassword1"  # noqa: S105
+    user = await _create_user(
+        transactional_session, email=f"regex-origin-{uuid4()}@example.com", password=password
+    )
+    monkeypatch.setattr(
+        settings,
+        "BACKEND_CORS_ORIGIN_REGEX",
+        r"^https?://(?:localhost|127\.0\.0\.1|\[::1\])(?::[0-9]{1,5})?$",
+    )
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        login_response = await client.post(
+            f"{settings.API_STR}/auth/login", json={"email": user.email, "password": password}
+        )
+        assert login_response.status_code == 200
+
+        logout_response = await client.post(
+            f"{settings.API_STR}/auth/logout",
+            headers=_origin_headers("http://localhost:49152"),
+            json={},
+        )
+
+    assert logout_response.status_code == 200
+    assert logout_response.json() == {"success": True}
 
 
 @pytest.mark.asyncio

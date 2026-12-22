@@ -19,6 +19,7 @@ import { Input } from "@va/shared/components/ui/input";
 import {
     Select,
     SelectContent,
+    SelectGroup,
     SelectItem,
     SelectTrigger,
     SelectValue,
@@ -122,7 +123,7 @@ export const ModelSelectionDialogContent = <TTarget extends string>({
                 type="button"
                 variant="ghost"
             >
-                <RotateCcw className="size-3" />
+                <RotateCcw />
             </Button>
         );
 
@@ -163,11 +164,7 @@ export const ModelSelectionDialogContent = <TTarget extends string>({
                             : "text-muted-foreground flex size-4 items-center"
                     }
                 >
-                    {isSelected ? (
-                        <Check className="size-4" />
-                    ) : (
-                        <span className="block size-2" />
-                    )}
+                    {isSelected ? <Check /> : <span className="block size-2" />}
                 </span>
                 <span
                     className="break-all"
@@ -195,11 +192,9 @@ export const ModelSelectionDialogContent = <TTarget extends string>({
                     type="button"
                 >
                     <Star
-                        className={
-                            isFavorite
-                                ? "text-primary size-4 fill-current"
-                                : "size-4"
-                        }
+                        className={cn(
+                            isFavorite && "text-primary fill-current",
+                        )}
                     />
                 </button>
             </CommandItem>
@@ -240,17 +235,19 @@ export const ModelSelectionDialogContent = <TTarget extends string>({
                                     </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value={defaultPresetValue}>
-                                        Custom
-                                    </SelectItem>
-                                    {presets.map((preset) => (
-                                        <SelectItem
-                                            key={preset.name}
-                                            value={preset.name}
-                                        >
-                                            {preset.name}
+                                    <SelectGroup>
+                                        <SelectItem value={defaultPresetValue}>
+                                            Custom
                                         </SelectItem>
-                                    ))}
+                                        {presets.map((preset) => (
+                                            <SelectItem
+                                                key={preset.name}
+                                                value={preset.name}
+                                            >
+                                                {preset.name}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectGroup>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -272,7 +269,7 @@ export const ModelSelectionDialogContent = <TTarget extends string>({
                                         type="button"
                                         variant="ghost"
                                     >
-                                        <Trash2 className="size-3" />
+                                        <Trash2 />
                                     </Button>
                                 }
                             />

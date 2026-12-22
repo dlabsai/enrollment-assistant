@@ -141,7 +141,7 @@ export const AdoptionPage = (): JSX.Element => {
     return (
         <PageShell variant="dashboard">
             <PageHeader
-                title="User Analytics"
+                title="Users"
                 titleAddon={<AdoptionHelp />}
             >
                 <UserFilterPopover

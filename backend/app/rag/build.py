@@ -28,6 +28,10 @@ from app.chat.models import (
     load_website_pages,
     load_website_programs,
 )
+from app.chat.sensitive_input_allowlist import (
+    clear_sensitive_input_allowlist_cache,
+    refresh_sensitive_input_allowlist_registry,
+)
 from app.chat.tools.utils import get_azure_openai_client
 from app.chat.url_guardrails import (
     clear_guardrail_url_registry_cache,
@@ -1054,8 +1058,10 @@ async def build_search_db(
         # Phase 3: Commit - save all changes atomically
         if not dry_run:
             await refresh_guardrail_url_registries(session)
+            await refresh_sensitive_input_allowlist_registry(session)
             await session.commit()
             clear_guardrail_url_registry_cache()
+            clear_sensitive_input_allowlist_cache()
             telemetry.info("Database changes committed successfully")
         else:
             telemetry.info("DRY RUN complete - no changes committed")

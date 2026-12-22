@@ -5,12 +5,13 @@ import {
     ResizablePanel,
     ResizablePanelGroup,
 } from "@va/shared/components/ui/resizable";
+import { Spinner } from "@va/shared/components/ui/spinner";
 import {
     handleFetchError,
     isAbortError,
     isApiError,
 } from "@va/shared/lib/api-client";
-import { Copy, Play, RefreshCw, StopCircle } from "lucide-react";
+import { StopCircle } from "lucide-react";
 import {
     Fragment,
     type JSX,
@@ -26,6 +27,7 @@ import { PageHeader } from "../../components/page-header";
 import { PageSection, PageShell } from "../../components/page-shell";
 import { InlineError } from "../../components/page-state";
 import { useStickyBottomScroll } from "../../lib/hooks/use-sticky-bottom-scroll";
+import { RagJobsSection } from "../../rag-jobs/components/rag-jobs-section";
 import {
     cancelRagBuild,
     type RagOperationLogEntry,
@@ -35,6 +37,7 @@ import {
     runRagBuildStream,
     syncEvalRagStream,
 } from "../lib/api";
+import { RagRunMenu } from "./rag-run-menu";
 
 interface RagOperationLogItem extends RagOperationLogEntry {
     id: string;
@@ -49,6 +52,8 @@ interface ObserveRagBuildStreamOptions extends RagBuildStreamOptions {
     errorContext: string;
     markRunning?: boolean;
 }
+
+const JOBS_POLL_INTERVAL_MS = 5000;
 
 const RICH_TAG_CLASS_MAP: Record<string, string> = {
     blue: "text-blue-600 dark:text-blue-400",
@@ -66,7 +71,7 @@ const normalizeRichTag = (tag: string): string =>
         .trim()
         .split(/\s+/u)
         .filter((part) => part !== "")
-        .toSorted()
+        .toSorted((left, right) => left.localeCompare(right))
         .join(" ");
 
 const resolveRichTagClassName = (tags: string[]): string => {
@@ -196,8 +201,19 @@ export const RagPage = (): JSX.Element => {
         scrollToBottomIfPinned: scrollRunOutputToBottomIfPinned,
     } = useStickyBottomScroll();
 
+    const [outputOpen, setOutputOpen] = useState(true);
+    const [jobsRefreshToken, setJobsRefreshToken] = useState(0);
+    const [wasOperationRunning, setWasOperationRunning] = useState(false);
+
     const isOperationRunning =
         isBuildRunning || isStopRequestPending || isCopyingEvalRag;
+    // A run opens the output and refreshes the job table; afterwards the output
+    // folds into a bar unless it ended with an error.
+    if (wasOperationRunning !== isOperationRunning) {
+        setWasOperationRunning(isOperationRunning);
+        setOutputOpen(isOperationRunning || runError !== undefined);
+        setJobsRefreshToken((token) => token + 1);
+    }
     const shouldShowSteps = runProgress !== undefined;
     const shouldShowOutput = runError !== undefined || runLogs.length > 0;
     const shouldShowWorkspace = shouldShowSteps || shouldShowOutput;
@@ -239,10 +255,7 @@ export const RagPage = (): JSX.Element => {
     const requestRagBuildStream = useCallback(
         async (
             signal: AbortSignal,
-            {
-                forceRebuild,
-                resumeExisting = false,
-            }: RagBuildStreamOptions,
+            { forceRebuild, resumeExisting = false }: RagBuildStreamOptions,
         ): Promise<void> => {
             await runRagBuildStream(
                 api,
@@ -309,13 +322,12 @@ export const RagPage = (): JSX.Element => {
         [isOperationRunning, observeRagBuildStream],
     );
 
-    const handleRunClick = useCallback((): void => {
-        void handleRun(false);
-    }, [handleRun]);
-
-    const handleRebuildClick = useCallback((): void => {
-        void handleRun(true);
-    }, [handleRun]);
+    const handleRunAction = useCallback(
+        (forceRebuild: boolean): void => {
+            void handleRun(forceRebuild);
+        },
+        [handleRun],
+    );
 
     const handleStopBuildClick = useCallback((): void => {
         if (!isBuildRunning || isStopRequestPending) {
@@ -415,6 +427,17 @@ export const RagPage = (): JSX.Element => {
     }, [requestRagBuildStream]);
 
     useEffect(() => {
+        const timer = isOperationRunning
+            ? setInterval(() => {
+                  setJobsRefreshToken((token) => token + 1);
+              }, JOBS_POLL_INTERVAL_MS)
+            : undefined;
+        return (): void => {
+            clearInterval(timer);
+        };
+    }, [isOperationRunning]);
+
+    useEffect(() => {
         scrollRunOutputToBottomIfPinned();
     }, [runLogs, scrollRunOutputToBottomIfPinned]);
 
@@ -422,8 +445,8 @@ export const RagPage = (): JSX.Element => {
         <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-3">
             {runError !== undefined && <InlineError message={runError} />}
             <p className="text-muted-foreground text-xs">
-                Live output is not replayed after reconnecting. Durable status and
-                results remain available in KB Builder Jobs.
+                Live output is not replayed after reconnecting. Durable status
+                and results remain available in the job table below.
             </p>
             <div
                 className="bg-muted/20 min-h-0 flex-1 overflow-auto rounded-md border p-4"
@@ -450,28 +473,19 @@ export const RagPage = (): JSX.Element => {
             className="min-h-0 overflow-hidden"
             variant="dashboard"
         >
-            <PageHeader title="KB Builder">
-                <Button
+            <PageHeader title="Builder">
+                <RagRunMenu
                     disabled={isOperationRunning}
-                    onClick={handleRunClick}
-                    type="button"
-                    variant="outline"
-                >
-                    <Play data-icon="inline-start" />
-                    Build KB
-                </Button>
-                <Button
-                    disabled={isOperationRunning}
-                    onClick={handleRebuildClick}
-                    type="button"
-                    variant="outline"
-                >
-                    <RefreshCw data-icon="inline-start" />
-                    Rebuild KB
-                </Button>
+                    onRun={handleRunAction}
+                    onSyncEvalKb={() => {
+                        void handleCopyEvalRagClick();
+                    }}
+                />
                 <Button
                     disabled={
-                        !isBuildRunning || isStopRequestPending || isCopyingEvalRag
+                        !isBuildRunning ||
+                        isStopRequestPending ||
+                        isCopyingEvalRag
                     }
                     onClick={handleStopBuildClick}
                     title="Request the running KB job to stop after its current step finishes."
@@ -481,78 +495,149 @@ export const RagPage = (): JSX.Element => {
                     <StopCircle data-icon="inline-start" />
                     {isStopRequestPending ? "Stopping KB Job" : "Stop KB Job"}
                 </Button>
-                <Button
-                    disabled={isOperationRunning}
-                    onClick={() => {
-                        void handleCopyEvalRagClick();
-                    }}
-                    type="button"
-                    variant="outline"
-                >
-                    <Copy data-icon="inline-start" />
-                    Sync Eval KB
-                </Button>
             </PageHeader>
 
-            {shouldShowWorkspace && (
-                <PageSection className="flex min-h-0 flex-1">
-                    {shouldShowSteps ? (
-                        <ResizablePanelGroup
-                            className="h-full min-h-0 min-w-0"
-                            id="rag-builder-layout"
-                            orientation="horizontal"
-                            style={{ overflow: "visible" }}
+            <PageSection className="flex min-h-0 flex-1 flex-col gap-3">
+                {shouldShowWorkspace && !outputOpen && (
+                    <div className="flex items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm">
+                        <span className="flex items-center gap-2">
+                            {isOperationRunning && <Spinner />}
+                            {isOperationRunning
+                                ? "Run in progress"
+                                : runError === undefined
+                                  ? "Last run output"
+                                  : "Last run failed"}
+                        </span>
+                        <Button
+                            onClick={() => {
+                                setOutputOpen(true);
+                            }}
+                            size="sm"
+                            type="button"
+                            variant="outline"
                         >
+                            Show output
+                        </Button>
+                    </div>
+                )}
+                <ResizablePanelGroup
+                    className="min-h-0 min-w-0 flex-1"
+                    id="rag-builder-page-layout"
+                    orientation="vertical"
+                    style={{ overflow: "visible" }}
+                >
+                    {shouldShowWorkspace && outputOpen && (
+                        <>
                             <ResizablePanel
                                 className="min-h-0 min-w-0"
-                                defaultSize="50%"
-                                id="rag-builder-steps-panel"
-                                minSize="22%"
+                                defaultSize="45%"
+                                id="rag-builder-run-panel"
+                                minSize="15%"
                                 style={{ overflow: "visible" }}
                             >
-                                <div className="h-full min-h-0 overflow-auto rounded-md border p-3">
-                                    <ol className="flex flex-col gap-2">
-                                        {runProgress.steps.map((step) => (
-                                            <li
-                                                className="flex items-center justify-between gap-3 rounded-md border p-3"
-                                                key={step.key}
+                                <div className="flex h-full min-h-0 flex-col gap-2">
+                                    <div className="flex items-center justify-between gap-3">
+                                        <h3 className="text-sm font-semibold">
+                                            {isOperationRunning
+                                                ? "Live run"
+                                                : "Last run"}
+                                        </h3>
+                                        <Button
+                                            onClick={() => {
+                                                setOutputOpen(false);
+                                            }}
+                                            size="sm"
+                                            type="button"
+                                            variant="ghost"
+                                        >
+                                            Hide output
+                                        </Button>
+                                    </div>
+                                    <div className="min-h-0 flex-1">
+                                        {shouldShowSteps ? (
+                                            <ResizablePanelGroup
+                                                className="h-full min-h-0 min-w-0"
+                                                id="rag-builder-run-layout"
+                                                orientation="horizontal"
+                                                style={{ overflow: "visible" }}
                                             >
-                                                <span className="text-sm font-medium">
-                                                    {step.label}
-                                                </span>
-                                                <Badge
-                                                    variant={resolveStepStatusVariant(
-                                                        step.status,
-                                                    )}
+                                                <ResizablePanel
+                                                    className="min-h-0 min-w-0"
+                                                    defaultSize="50%"
+                                                    id="rag-builder-steps-panel"
+                                                    minSize="22%"
+                                                    style={{
+                                                        overflow: "visible",
+                                                    }}
                                                 >
-                                                    {resolveStepStatusLabel(
-                                                        step.status,
-                                                    )}
-                                                </Badge>
-                                            </li>
-                                        ))}
-                                    </ol>
+                                                    <div className="h-full min-h-0 overflow-auto rounded-md border p-3">
+                                                        <ol className="flex flex-col gap-2">
+                                                            {runProgress.steps.map(
+                                                                (step) => (
+                                                                    <li
+                                                                        className="flex items-center justify-between gap-3 rounded-md border p-3"
+                                                                        key={
+                                                                            step.key
+                                                                        }
+                                                                    >
+                                                                        <span className="text-sm font-medium">
+                                                                            {
+                                                                                step.label
+                                                                            }
+                                                                        </span>
+                                                                        <Badge
+                                                                            variant={resolveStepStatusVariant(
+                                                                                step.status,
+                                                                            )}
+                                                                        >
+                                                                            {resolveStepStatusLabel(
+                                                                                step.status,
+                                                                            )}
+                                                                        </Badge>
+                                                                    </li>
+                                                                ),
+                                                            )}
+                                                        </ol>
+                                                    </div>
+                                                </ResizablePanel>
+                                                <ResizableHandle
+                                                    className="mx-2 aria-[orientation=horizontal]:mx-0 aria-[orientation=horizontal]:my-2"
+                                                    withHandle
+                                                />
+                                                <ResizablePanel
+                                                    className="min-h-0 min-w-0"
+                                                    defaultSize="50%"
+                                                    id="rag-builder-output-panel"
+                                                    minSize="22%"
+                                                    style={{
+                                                        overflow: "visible",
+                                                    }}
+                                                >
+                                                    {outputPane}
+                                                </ResizablePanel>
+                                            </ResizablePanelGroup>
+                                        ) : (
+                                            outputPane
+                                        )}
+                                    </div>
                                 </div>
                             </ResizablePanel>
                             <ResizableHandle
-                                className="mx-2 aria-[orientation=horizontal]:mx-0 aria-[orientation=horizontal]:my-2"
+                                className="aria-[orientation=horizontal]:my-2"
                                 withHandle
                             />
-                            <ResizablePanel
-                                className="min-h-0 min-w-0"
-                                defaultSize="50%"
-                                id="rag-builder-output-panel"
-                                minSize="22%"
-                                style={{ overflow: "visible" }}
-                            >
-                                {outputPane}
-                            </ResizablePanel>
-                        </ResizablePanelGroup>
-                    ) : (
-                        outputPane
+                        </>
                     )}
-                </PageSection>
-            )}
+                    <ResizablePanel
+                        className="min-h-0 min-w-0"
+                        id="rag-builder-jobs-panel"
+                        minSize="25%"
+                        style={{ overflow: "visible" }}
+                    >
+                        <RagJobsSection refreshToken={jobsRefreshToken} />
+                    </ResizablePanel>
+                </ResizablePanelGroup>
+            </PageSection>
         </PageShell>
     );
 };

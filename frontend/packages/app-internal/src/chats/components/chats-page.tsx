@@ -1,5 +1,5 @@
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import type { ColumnDef, SortingState } from "@tanstack/react-table";
+import type { SortingState } from "@tanstack/react-table";
 import { Chat } from "@va/shared/components/chat";
 import {
     DEFAULT_HIGHLIGHT_CLASS,
@@ -25,6 +25,7 @@ import {
 } from "@va/shared/components/ui/sheet";
 import { Skeleton } from "@va/shared/components/ui/skeleton";
 import { Switch } from "@va/shared/components/ui/switch";
+import { toast } from "@va/shared/components/ui/toast";
 import {
     ToggleGroup,
     ToggleGroupItem,
@@ -51,9 +52,8 @@ import {
     X,
 } from "lucide-react";
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableColumnDef } from "@/components/data-table";
 import { getDefaultDataTablePageSize } from "@/components/data-table-constants";
 
 import { useAuth } from "../../auth/contexts/auth-context";
@@ -146,7 +146,7 @@ const skeletonLine = (className: string): JSX.Element => (
 );
 
 const chatSkeleton: JSX.Element = (
-    <div className="w-full min-w-0 space-y-1">
+    <div className="flex w-full min-w-0 flex-col gap-1">
         {skeletonLine("h-5 w-3/4")}
         {skeletonLine("h-4 w-11/12")}
     </div>
@@ -166,8 +166,8 @@ const buildColumns = (
     canViewCost: boolean,
     titleHeader: string,
     showFeedbackColumn: boolean,
-): ColumnDef<ChatListRow>[] => {
-    const columns: ColumnDef<ChatListRow>[] = [
+): DataTableColumnDef<ChatListRow>[] => {
+    const columns: DataTableColumnDef<ChatListRow>[] = [
         {
             id: "title",
             accessorKey: "title",
@@ -180,7 +180,7 @@ const buildColumns = (
                 const preview = row.original.lastMessagePreview ?? "";
 
                 return (
-                    <div className="min-w-0 space-y-1">
+                    <div className="flex min-w-0 flex-col gap-1">
                         <div className="flex min-w-0 items-center gap-2 text-sm font-semibold">
                             <span className="min-w-0 truncate">
                                 <HighlightedText
@@ -333,7 +333,7 @@ const buildColumns = (
                               <span
                                   className={
                                       row.original.feedbackUp > 0
-                                          ? "inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400"
+                                          ? "text-success inline-flex items-center gap-1"
                                           : "text-muted-foreground inline-flex items-center gap-1"
                                   }
                               >
@@ -764,9 +764,13 @@ export const ChatDetailContent = ({
                 await navigator.clipboard.writeText(
                     buildResponseLink(detail.id, messageId, responseLinkTarget),
                 );
-                toast.success("Copied response link");
+                toast.add({ title: "Copied response link", type: "success" });
             } catch {
-                toast.error("Failed to copy response link");
+                toast.add({
+                    priority: "high",
+                    title: "Failed to copy response link",
+                    type: "error",
+                });
             }
         },
         [detail, responseLinkTarget],
@@ -855,7 +859,11 @@ export const ChatDetailContent = ({
                 });
                 return true;
             } catch {
-                toast.error("Failed to switch branch");
+                toast.add({
+                    priority: "high",
+                    title: "Failed to switch branch",
+                    type: "error",
+                });
                 return false;
             } finally {
                 setPendingBranchNavigation((pending) =>
@@ -958,7 +966,7 @@ export const ChatDetailContent = ({
                     ) : undefined;
 
                     return (
-                        <div className="space-y-2">
+                        <div className="flex flex-col gap-2">
                             <MessageSourcePanels
                                 canViewSources={canViewSources}
                                 canViewTools={canViewTools}
@@ -1185,7 +1193,7 @@ const ChatReviewListPage = ({
     kind = "chat",
     onClearAnalyticsDrilldown,
     routePath = "/chats",
-    title = "Chats",
+    title = "All chats",
     analyticsDrilldown,
 }: ReviewPageProps): JSX.Element => {
     const api = useAuthenticatedApi();
@@ -1263,12 +1271,12 @@ const ChatReviewListPage = ({
         () =>
             canFilterUsers
                 ? analyticsDrilldown === undefined
-                  ? selectedUserState
-                  : routeUserOption(
-                        analyticsDrilldown.userEmail,
-                        analyticsDrilldown.userGroup,
-                        analyticsDrilldown.platform,
-                    )
+                    ? selectedUserState
+                    : routeUserOption(
+                          analyticsDrilldown.userEmail,
+                          analyticsDrilldown.userGroup,
+                          analyticsDrilldown.platform,
+                      )
                 : undefined,
         [analyticsDrilldown, canFilterUsers, selectedUserState],
     );
@@ -1781,13 +1789,16 @@ const ChatReviewListPage = ({
                 ...getExportFormatSettings(),
             });
             downloadApiBlob(response, `chats-${formatExportDate()}.zip`);
-            toast.success("Exported chats");
+            toast.add({ title: "Exported chats", type: "success" });
         } catch (error_) {
-            toast.error(
-                error_ instanceof Error
-                    ? error_.message
-                    : "Failed to export chats",
-            );
+            toast.add({
+                priority: "high",
+                title:
+                    error_ instanceof Error
+                        ? error_.message
+                        : "Failed to export chats",
+                type: "error",
+            });
         } finally {
             setExporting(false);
         }
@@ -2311,7 +2322,7 @@ export const InvestigationsPage = (): JSX.Element => (
     <ChatReviewListPage
         kind="investigation"
         routePath="/investigations"
-        title="Investigations"
+        title="All investigations"
     />
 );
 

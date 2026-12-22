@@ -17,7 +17,8 @@ const buildConversationHashPath = ({
     messageId,
     target = "chat",
 }: ConversationLinkParams): string => {
-    const routeSegment = target === "investigation" ? "investigations" : "chats";
+    const routeSegment =
+        target === "investigation" ? "investigations" : "chats";
     const messageQuery =
         messageId === undefined || messageId === ""
             ? ""
@@ -25,7 +26,9 @@ const buildConversationHashPath = ({
     return `/${routeSegment}/${encodeURIComponent(conversationId)}${messageQuery}`;
 };
 
-export const openConversationInNewTab = (params: ConversationLinkParams): void => {
+export const openConversationInNewTab = (
+    params: ConversationLinkParams,
+): void => {
     window.open(
         `${getAppBaseUrl()}#${buildConversationHashPath(params)}`,
         "_blank",

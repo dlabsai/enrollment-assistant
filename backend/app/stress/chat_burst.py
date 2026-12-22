@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import cast
 from urllib.parse import urlparse
 
-import httpx
+import httpx2
 
 _PROFILE_PATH = Path(__file__).parent / "profiles" / "synthetic_chat_timings.json"
 _HTTP_OK = 200
@@ -82,7 +82,7 @@ def _normalize_base_url(value: str, *, allow_remote: bool, isolated_db_ack: bool
 
 async def _send_chat(
     *,
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
     base_url: str,
     gate: asyncio.Event,
     ready: asyncio.Event,
@@ -136,7 +136,7 @@ async def _send_chat(
 
 
 async def _probe_health(
-    *, client: httpx.AsyncClient, base_url: str, done: asyncio.Event, interval_seconds: float
+    *, client: httpx2.AsyncClient, base_url: str, done: asyncio.Event, interval_seconds: float
 ) -> tuple[list[float], int]:
     durations: list[float] = []
     errors = 0
@@ -158,8 +158,8 @@ async def _probe_health(
 
 async def _run_level(
     *,
-    client: httpx.AsyncClient,
-    health_client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
+    health_client: httpx2.AsyncClient,
     base_url: str,
     concurrency: int,
     round_number: int,
@@ -262,13 +262,13 @@ async def _async_main(args: argparse.Namespace) -> int:
     profiles = cast(list[object], profiles_payload)
 
     maximum = max(args.concurrency)
-    limits = httpx.Limits(max_connections=maximum, max_keepalive_connections=maximum)
-    timeout = httpx.Timeout(args.request_timeout_seconds)
+    limits = httpx2.Limits(max_connections=maximum, max_keepalive_connections=maximum)
+    timeout = httpx2.Timeout(args.request_timeout_seconds)
     cookie_name = os.environ.get("STRESS_ACCESS_TOKEN_COOKIE_NAME", "va_access_token")
     output: list[LevelResult] = []
     async with (
-        httpx.AsyncClient(limits=limits, timeout=timeout, cookies={cookie_name: token}) as client,
-        httpx.AsyncClient(timeout=10) as health_client,
+        httpx2.AsyncClient(limits=limits, timeout=timeout, cookies={cookie_name: token}) as client,
+        httpx2.AsyncClient(timeout=10) as health_client,
     ):
         health = await health_client.get(f"{base_url}/api/utils/health-check/")
         health.raise_for_status()

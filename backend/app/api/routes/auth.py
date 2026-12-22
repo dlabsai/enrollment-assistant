@@ -16,6 +16,7 @@ from app.api.schemas import (
     UserLogin,
     UserOut,
 )
+from app.core import login_throttle
 from app.core.config import settings
 from app.core.entra_identity import EntraIdentity
 from app.core.microsoft_auth_flows import (
@@ -43,6 +44,7 @@ from app.models import RbacGroup, User
 from app.utils import logger
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+_DUMMY_PASSWORD_HASH = get_password_hash(secrets.token_urlsafe(32))
 
 _AUTH_COOKIE_NAMES = (settings.ACCESS_TOKEN_COOKIE_NAME, settings.REFRESH_TOKEN_COOKIE_NAME)
 _MICROSOFT_AUTH_COOKIE_PATH = f"{settings.API_STR}/auth/microsoft"
@@ -491,20 +493,24 @@ async def register_user(
 async def login_user(
     user_data: UserLogin, session: SessionDep, request: Request, response: Response
 ) -> Any:
-    user = await _get_user_by_email(email=user_data.email, session=session)
-
-    if user is None:
+    email = _normalize_email(user_data.email)
+    if login_throttle.is_locked(email):
         raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password"
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed sign-in attempts. Try again later.",
         )
+    user = await _get_user_by_email(email=email, session=session)
 
+    # Unknown emails still pay for a hash check so response time does not reveal accounts.
     password_valid, upgraded_password_hash = verify_and_update_password(
-        user_data.password, user.password_hash
+        user_data.password, user.password_hash if user else _DUMMY_PASSWORD_HASH
     )
-    if not password_valid:
+    if user is None or not password_valid:
+        login_throttle.record_failure(email)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED, detail="Incorrect email or password"
         )
+    login_throttle.clear(email)
 
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inactive user")

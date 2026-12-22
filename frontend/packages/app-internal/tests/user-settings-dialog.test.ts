@@ -19,8 +19,15 @@ const api = vi.hoisted(() => ({
 vi.mock("../src/auth/hooks/use-authenticated-api", () => ({
     useAuthenticatedApi: () => api,
 }));
+vi.mock("../src/updates/contexts/updates-context", () => ({
+    useUpdates: () => ({ unreadCount: 0 }),
+}));
 vi.mock("../src/lib/theme-context", () => ({
-    useTheme: () => ({ resolvedTheme: "light", setTheme: vi.fn() }),
+    useTheme: () => ({
+        theme: "light",
+        resolvedTheme: "light",
+        setTheme: vi.fn(),
+    }),
 }));
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -94,7 +101,9 @@ beforeEach(() => {
     api.get.mockReset();
     api.put.mockReset();
     api.get.mockResolvedValue({ personal_instructions: "Original context" });
-    api.put.mockResolvedValue({ personal_instructions: "I work in Public Health." });
+    api.put.mockResolvedValue({
+        personal_instructions: "I work in Public Health.",
+    });
 });
 afterEach(async () => {
     await act(async () => root?.unmount());
@@ -110,10 +119,15 @@ test("Save persists personal instructions and reopening reloads the server value
     await enter("I work in Public Health.");
     await click("Save");
     assert.deepEqual(api.put.mock.calls, [
-        ["/user-settings", { personal_instructions: "I work in Public Health." }],
+        [
+            "/user-settings",
+            { personal_instructions: "I work in Public Health." },
+        ],
     ]);
     assert.equal(document.querySelector("[role=dialog]"), null);
-    api.get.mockResolvedValue({ personal_instructions: "I work in Public Health." });
+    api.get.mockResolvedValue({
+        personal_instructions: "I work in Public Health.",
+    });
     await click("Settings");
     assert.equal(field().value, "I work in Public Health.");
     assert.equal(api.get.mock.calls.length, 2);
@@ -270,7 +284,7 @@ const permissions: Record<PermissionKey, boolean> = {
 };
 const roles: UserProfile["group"]["slug"][] = ["user", "admin", "dev"];
 test.each(roles)(
-    "%s can open Settings without access_settings permission",
+    "%s can open Personal instructions without access_settings permission",
     async (role) => {
         const user: UserProfile = {
             id: `user-${role}`,
@@ -300,12 +314,28 @@ test.each(roles)(
                 ),
             ),
         );
-        assert.ok(button("Settings"));
+        await act(async () => {
+            const trigger = [...document.querySelectorAll("button")].find(
+                (item) => item.textContent?.includes("Test User"),
+            );
+            assert.ok(trigger);
+            trigger.click();
+            await settle();
+        });
+        const menuItems = [...document.querySelectorAll("[role=menuitem]")];
+        const menuItem = (label: string) =>
+            menuItems.find((item) => item.textContent?.trim() === label);
+        assert.ok(menuItem("Personal instructions"));
         assert.equal(
-            host.textContent?.includes("Developer settings"),
+            menuItems.some((item) =>
+                item.textContent?.includes("Time zone & format"),
+            ),
             role === "dev",
         );
-        await click("Settings");
+        await act(async () => {
+            (menuItem("Personal instructions") as HTMLElement).click();
+            await settle();
+        });
         assert.equal(field().value, "Original context");
         assert.equal(onViewChange.mock.calls.length, 0);
     },

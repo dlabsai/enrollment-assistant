@@ -15,6 +15,7 @@ from app.api.routes import (
     prompts,
     rag,
     rbac,
+    updates,
     usage,
     user_settings,
     utils,
@@ -35,6 +36,7 @@ api_router.include_router(models.router)
 api_router.include_router(prompts.router)
 api_router.include_router(rag.router)
 api_router.include_router(rbac.router)
+api_router.include_router(updates.router)
 api_router.include_router(usage.router)
 api_router.include_router(user_settings.router)
 api_router.include_router(utils.router)

@@ -17,9 +17,7 @@ from app.chat.agents import (
 )
 from app.chat.buffered_model import BufferedResponseModel
 from app.chat.engine import _get_transcript  # pyright: ignore[reportPrivateUsage]
-from app.chat.engine_utils import (
-    _collect_llm_response_metrics,  # pyright: ignore[reportPrivateUsage]
-)
+from app.chat.engine_utils import _collect_llm_response_metrics  # pyright: ignore[reportPrivateUsage]
 from app.chat.provider_http import close_provider_http_clients, get_provider_http_client
 from app.chat.tools import Deps
 

@@ -210,7 +210,8 @@ export const EvalsReportModelsView = ({
             <div className="flex shrink-0 flex-col gap-3 pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-muted-foreground min-w-0 text-sm break-words">
-                        {compareType ?? "Select a report type to view model groups."}
+                        {compareType ??
+                            "Select a report type to view model groups."}
                     </p>
                     <EvalsReportViewModeToggle
                         onViewModeChange={onViewModeChange}
@@ -310,7 +311,10 @@ export const EvalsReportModelsView = ({
                                                             {entry.label}
                                                         </TableCell>
                                                         <TableCell className="text-right tabular-nums">
-                                                            {entry.reports.length}
+                                                            {
+                                                                entry.reports
+                                                                    .length
+                                                            }
                                                         </TableCell>
                                                         <TableCell className="text-right tabular-nums">
                                                             {formatPercentValue(

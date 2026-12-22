@@ -6,6 +6,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@va/shared/components/ui/dialog";
+import { cn } from "@va/shared/lib/utils";
 import { FileText } from "lucide-react";
 import { type JSX, useCallback, useMemo, useRef, useState } from "react";
 import { JSONTree, type ShouldExpandNodeInitially } from "react-json-tree";
@@ -17,7 +18,10 @@ import {
     shouldExpandJsonNode,
     TRACE_TEXT_PREVIEW_LENGTH,
 } from "../lib/trace-view-utils";
-import { stringifyFieldValue, stringifyValue } from "./trace-turn-content-utils";
+import {
+    stringifyFieldValue,
+    stringifyValue,
+} from "./trace-turn-content-utils";
 
 const normalizeJsonValue = (value: unknown): unknown => {
     const parsed = parseJsonRecursively(value);
@@ -176,11 +180,12 @@ const ExpandableJson = ({
     const [expanded, setExpanded] = useState(!isLong);
 
     return (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
             <div
-                className={`border-muted rounded-md border px-2 py-2 ${
-                    expanded ? "" : "overflow-auto"
-                }`}
+                className={cn(
+                    "border-muted rounded-md border px-2 py-2",
+                    !expanded && "overflow-auto",
+                )}
                 style={
                     expanded ? undefined : { maxHeight: `${previewHeight}px` }
                 }
@@ -225,7 +230,7 @@ export const ExpandableMarkdownValue = ({
         : `${content.slice(0, TRACE_TEXT_PREVIEW_LENGTH)}\n\n…`;
 
     return (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
             {formatted ? (
                 <MarkdownContent content={displayContent} />
             ) : (
@@ -249,11 +254,7 @@ export const ExpandableMarkdownValue = ({
     );
 };
 
-const ExpandablePlainText = ({
-    content,
-}: {
-    content: string;
-}): JSX.Element => {
+const ExpandablePlainText = ({ content }: { content: string }): JSX.Element => {
     const isLong = content.length > TRACE_TEXT_PREVIEW_LENGTH;
     const [expanded, setExpanded] = useState(!isLong);
     const displayContent = expanded
@@ -261,7 +262,7 @@ const ExpandablePlainText = ({
         : `${content.slice(0, TRACE_TEXT_PREVIEW_LENGTH)}\n\n…`;
 
     return (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
             <div className="font-mono text-xs break-words whitespace-pre-wrap">
                 {displayContent}
             </div>
@@ -326,7 +327,8 @@ const isSourcesRecord = (
 ): value is Record<string, FindDocumentChunksV2SourceTuple[]> =>
     isRecord(value) &&
     Object.values(value).every(
-        (rows) => Array.isArray(rows) && rows.every((row) => isSourceTuple(row)),
+        (rows) =>
+            Array.isArray(rows) && rows.every((row) => isSourceTuple(row)),
     );
 
 const isFindDocumentChunksV2Result = (
@@ -393,14 +395,15 @@ const FindDocumentChunksV2Card = ({
             : `${item.content.slice(0, TRACE_TEXT_PREVIEW_LENGTH)}\n\n…`;
     return (
         <article
-            className={`space-y-3 rounded-md border p-3 ${
-                active ? "border-primary ring-primary/30 ring-2" : ""
-            }`}
+            className={cn(
+                "flex flex-col gap-3 rounded-md border p-3",
+                active && "border-primary ring-primary/30 ring-2",
+            )}
         >
             <div className="text-muted-foreground text-right text-xs font-medium">
                 Item {index + 1} of {total}
             </div>
-            <div className="space-y-1 text-xs">
+            <div className="flex flex-col gap-1 text-xs">
                 {sources.map((source) => (
                     <div
                         className="bg-muted/30 rounded-md border px-2 py-1"
@@ -409,12 +412,14 @@ const FindDocumentChunksV2Card = ({
                         <span className="font-semibold">{source.type}</span>
                         <span className="text-muted-foreground">
                             {" "}
-                            #{String(source.id)} · {formatSequenceNumbers(source.sequenceNumbers)} · {source.title}
+                            #{String(source.id)} ·{" "}
+                            {formatSequenceNumbers(source.sequenceNumbers)} ·{" "}
+                            {source.title}
                         </span>
                     </div>
                 ))}
             </div>
-            <div className="border-muted space-y-3 border-t pt-3 text-sm">
+            <div className="border-muted flex flex-col gap-3 border-t pt-3 text-sm">
                 {formatted ? (
                     <MarkdownContent content={displayContent} />
                 ) : (
@@ -447,13 +452,21 @@ const FindDocumentChunksV2Value = ({
     results: FindDocumentChunksV2Result[];
 }): JSX.Element => {
     const [activeIndex, setActiveIndex] = useState(0);
-    const [expandedByKey, setExpandedByKey] = useState<Record<string, boolean>>({});
+    const [expandedByKey, setExpandedByKey] = useState<Record<string, boolean>>(
+        {},
+    );
     const itemRef = useRef<(HTMLDivElement | null)[]>([]);
     const itemKeys = useMemo(
-        () => results.map((item, index) => getFindDocumentChunksV2ResultKey(item, index)),
+        () =>
+            results.map((item, index) =>
+                getFindDocumentChunksV2ResultKey(item, index),
+            ),
         [results],
     );
-    const safeActiveIndex = Math.min(activeIndex, Math.max(results.length - 1, 0));
+    const safeActiveIndex = Math.min(
+        activeIndex,
+        Math.max(results.length - 1, 0),
+    );
     const hasMultipleItems = results.length > 1;
 
     const scrollToIndex = (index: number): void => {
@@ -466,14 +479,17 @@ const FindDocumentChunksV2Value = ({
     };
 
     const setAllExpanded = (expanded: boolean): void => {
-        setExpandedByKey(Object.fromEntries(itemKeys.map((key) => [key, expanded])));
+        setExpandedByKey(
+            Object.fromEntries(itemKeys.map((key) => [key, expanded])),
+        );
     };
 
     return (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
             <div className="bg-background/95 sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b py-2 backdrop-blur">
                 <div className="text-muted-foreground text-xs font-medium">
-                    Item {formatLocaleNumber(safeActiveIndex + 1)} of {formatLocaleNumber(results.length)}
+                    Item {formatLocaleNumber(safeActiveIndex + 1)} of{" "}
+                    {formatLocaleNumber(results.length)}
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                     {hasMultipleItems ? (
@@ -546,10 +562,11 @@ const FindDocumentChunksV2Value = ({
                     </Button>
                 </div>
             </div>
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
                 {results.map((item, index) => {
                     const key =
-                        itemKeys[index] ?? getFindDocumentChunksV2ResultKey(item, index);
+                        itemKeys[index] ??
+                        getFindDocumentChunksV2ResultKey(item, index);
                     return (
                         <div
                             className="scroll-mt-20"
@@ -605,16 +622,18 @@ const DocumentResultCard = ({
             ? content
             : `${content.slice(0, TRACE_TEXT_PREVIEW_LENGTH)}\n\n…`;
     const metadata = Object.entries(item).filter(
-        ([key, value]) => key !== "content" && value !== undefined && value !== null,
+        ([key, value]) =>
+            key !== "content" && value !== undefined && value !== null,
     );
 
     return (
         <article
-            className={`space-y-3 rounded-md border p-3 ${
-                active ? "border-primary ring-primary/30 ring-2" : ""
-            }`}
+            className={cn(
+                "flex flex-col gap-3 rounded-md border p-3",
+                active && "border-primary ring-primary/30 ring-2",
+            )}
         >
-            <div className="space-y-2">
+            <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="font-semibold break-words">{title}</div>
                     <div className="text-muted-foreground shrink-0 text-xs font-medium">
@@ -627,7 +646,9 @@ const DocumentResultCard = ({
                             className="contents"
                             key={key}
                         >
-                            <div className="font-semibold break-words">{key}</div>
+                            <div className="font-semibold break-words">
+                                {key}
+                            </div>
                             <div className="text-muted-foreground break-words whitespace-pre-wrap">
                                 {stringifyFieldValue(key, value)}
                             </div>
@@ -635,8 +656,9 @@ const DocumentResultCard = ({
                     ))}
                 </div>
             </div>
-            {displayContent === undefined || displayContent.trim() === "" ? undefined : (
-                <div className="border-muted space-y-3 border-t pt-3 text-sm">
+            {displayContent === undefined ||
+            displayContent.trim() === "" ? undefined : (
+                <div className="border-muted flex flex-col gap-3 border-t pt-3 text-sm">
                     {formatted ? (
                         <MarkdownContent content={displayContent} />
                     ) : (
@@ -673,13 +695,18 @@ const DocumentResultsValue = ({
     value: DocumentToolResult[];
 }): JSX.Element => {
     const [activeIndex, setActiveIndex] = useState(0);
-    const [expandedByKey, setExpandedByKey] = useState<Record<string, boolean>>({});
+    const [expandedByKey, setExpandedByKey] = useState<Record<string, boolean>>(
+        {},
+    );
     const itemRef = useRef<(HTMLDivElement | null)[]>([]);
     const itemKeys = useMemo(
         () => value.map((item) => getDocumentResultKey(item)),
         [value],
     );
-    const safeActiveIndex = Math.min(activeIndex, Math.max(value.length - 1, 0));
+    const safeActiveIndex = Math.min(
+        activeIndex,
+        Math.max(value.length - 1, 0),
+    );
     const hasMultipleItems = value.length > 1;
 
     const scrollToIndex = (index: number): void => {
@@ -702,10 +729,11 @@ const DocumentResultsValue = ({
     }
 
     return (
-        <div className="space-y-3">
+        <div className="flex flex-col gap-3">
             <div className="bg-background/95 sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b py-2 backdrop-blur">
                 <div className="text-muted-foreground text-xs font-medium">
-                    Item {formatLocaleNumber(safeActiveIndex + 1)} of {formatLocaleNumber(value.length)}
+                    Item {formatLocaleNumber(safeActiveIndex + 1)} of{" "}
+                    {formatLocaleNumber(value.length)}
                 </div>
                 <div className="flex flex-wrap items-center gap-1">
                     {hasMultipleItems ? (
@@ -778,7 +806,7 @@ const DocumentResultsValue = ({
                     </Button>
                 </div>
             </div>
-            <div className="space-y-3">
+            <div className="flex flex-col gap-3">
                 {value.map((item, index) => {
                     const key = itemKeys[index] ?? getDocumentResultKey(item);
                     return (

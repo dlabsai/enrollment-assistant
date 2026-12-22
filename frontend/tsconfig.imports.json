@@ -3,10 +3,7 @@
         "paths": {
             "@va/shared/*": ["packages/shared/src/*"],
             "@va/shared/vite": ["packages/shared/src/vite.ts"],
-            "@/*": [
-                "packages/app-internal/src/*",
-                "packages/app-public/src/*"
-            ]
+            "@/*": ["packages/app-internal/src/*", "packages/app-public/src/*"]
         }
     },
     "files": [],

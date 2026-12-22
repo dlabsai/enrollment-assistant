@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.response_costs import price_usage
@@ -761,35 +761,16 @@ async def test_usage_trace_routes_read_persisted_otel_spans(
     assert forbidden_response.status_code == 403
 
 
-@pytest.mark.asyncio
-async def test_chats_trace_allows_non_admin_reviewers_with_explicit_permissions(
-    transactional_session: AsyncSession,
-) -> None:
-    owner = await _create_user(
-        transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="trace-owner"
-    )
-    reviewer = await _create_user(
-        transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="trace-reviewer"
-    )
-    await replace_user_permission_overrides(
-        transactional_session,
-        reviewer,
-        {
-            PermissionKey.ACCESS_CHATS: True,
-            PermissionKey.CHATS_VIEW_USERS: True,
-            PermissionKey.CHATS_VIEW_TRACE: True,
-        },
-    )
-
+async def _create_traced_assistant_message(session: AsyncSession, owner: User) -> tuple[UUID, str]:
     conversation = Conversation(
         title="Trace review test", user=False, project="demo", user_id=owner.id, is_public=False
     )
-    transactional_session.add(conversation)
-    await transactional_session.flush()
+    session.add(conversation)
+    await session.flush()
 
     user_message = Message(role="user", content="Need help", conversation=conversation)
-    transactional_session.add(user_message)
-    await transactional_session.flush()
+    session.add(user_message)
+    await session.flush()
 
     assistant_message = Message(
         role="assistant",
@@ -797,13 +778,13 @@ async def test_chats_trace_allows_non_admin_reviewers_with_explicit_permissions(
         conversation=conversation,
         parent_id=user_message.id,
     )
-    transactional_session.add(assistant_message)
-    await transactional_session.flush()
+    session.add(assistant_message)
+    await session.flush()
     user_message.active_child = assistant_message
 
     trace_id = str(uuid4())
     started_at = datetime.now(tz=UTC) - timedelta(seconds=3)
-    transactional_session.add_all(
+    session.add_all(
         [
             OtelSpan(
                 trace_id=trace_id,
@@ -841,18 +822,77 @@ async def test_chats_trace_allows_non_admin_reviewers_with_explicit_permissions(
             )
         ]
     )
-    await transactional_session.commit()
+    await session.commit()
+    return assistant_message.id, trace_id
+
+
+@pytest.mark.asyncio
+async def test_chats_trace_allows_non_admin_reviewers_with_explicit_permissions(
+    transactional_session: AsyncSession,
+) -> None:
+    owner = await _create_user(
+        transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="trace-owner"
+    )
+    reviewer = await _create_user(
+        transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="trace-reviewer"
+    )
+    await replace_user_permission_overrides(
+        transactional_session,
+        reviewer,
+        {
+            PermissionKey.ACCESS_CHATS: True,
+            PermissionKey.CHATS_VIEW_USERS: True,
+            PermissionKey.CHATS_VIEW_TRACE: True,
+        },
+    )
+
+    assistant_message_id, trace_id = await _create_traced_assistant_message(
+        transactional_session, owner
+    )
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://testserver"
     ) as reviewer_client:
         authenticate_client(reviewer_client, reviewer.id)
         response = await reviewer_client.get(
-            f"/api/usage/trace-by-message/{assistant_message.id}", params={"source": "chats_trace"}
+            f"/api/usage/trace-by-message/{assistant_message_id}", params={"source": "chats_trace"}
         )
 
     assert response.status_code == 200
     assert response.json()["trace_id"] == trace_id
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("source", ["chat_trace", "chat_activity"])
+async def test_chat_page_trace_sources_are_owner_only_even_for_admins(
+    transactional_session: AsyncSession, source: str
+) -> None:
+    owner = await _create_user(
+        transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="chat-trace-owner"
+    )
+    admin = await _create_user(
+        transactional_session, group_slug=SystemGroupSlug.ADMIN, email_prefix="chat-trace-admin"
+    )
+    trace_permissions: dict[PermissionKey, bool | None] = {
+        PermissionKey.CHAT_VIEW_TRACE: True,
+        PermissionKey.CHAT_VIEW_ACTIVITY: True,
+    }
+    for viewer in (owner, admin):
+        await replace_user_permission_overrides(transactional_session, viewer, trace_permissions)
+    assistant_message_id, _ = await _create_traced_assistant_message(transactional_session, owner)
+
+    status_codes: dict[str, int] = {}
+    for label, viewer in (("owner", owner), ("admin", admin)):
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            authenticate_client(client, viewer.id)
+            response = await client.get(
+                f"/api/usage/trace-by-message/{assistant_message_id}", params={"source": source}
+            )
+        status_codes[label] = response.status_code
+
+    assert status_codes == {"owner": 200, "admin": 403}
 
 
 @pytest.mark.asyncio

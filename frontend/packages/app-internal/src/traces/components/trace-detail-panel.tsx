@@ -209,20 +209,22 @@ export const TraceDetailPanel = ({
     layoutScope = "page",
 }: TraceDetailPanelProps): JSX.Element => {
     const [localSpanId, setLocalSpanId] = useState<string | undefined>();
-    const [localActiveView, setLocalActiveView] = useState<TraceDetailView>(() => {
-        if (typeof window === "undefined") {
-            return "span";
-        }
-        const stored = window.localStorage.getItem(traceViewStorageKey);
-        if (stored === null) {
-            return "span";
-        }
-        const trimmed = stored.trim();
-        if (trimmed === "" || !isTraceDetailView(trimmed)) {
-            return "span";
-        }
-        return trimmed;
-    });
+    const [localActiveView, setLocalActiveView] = useState<TraceDetailView>(
+        () => {
+            if (typeof window === "undefined") {
+                return "span";
+            }
+            const stored = window.localStorage.getItem(traceViewStorageKey);
+            if (stored === null) {
+                return "span";
+            }
+            const trimmed = stored.trim();
+            if (trimmed === "" || !isTraceDetailView(trimmed)) {
+                return "span";
+            }
+            return trimmed;
+        },
+    );
     const activeView = view ?? localActiveView;
     const [parseRawJsonStrings, setParseRawJsonStrings] = useState(() => {
         if (typeof window === "undefined") {
@@ -257,7 +259,9 @@ export const TraceDetailPanel = ({
     const selectedSpan =
         activeSpanId === undefined ? undefined : spansById.get(activeSpanId);
     const selectedOverviewItem =
-        activeSpanId === undefined ? undefined : overviewBySpanId.get(activeSpanId);
+        activeSpanId === undefined
+            ? undefined
+            : overviewBySpanId.get(activeSpanId);
     const selectedOutcome = getTraceSpanOutcome(
         selectedSpan,
         selectedOverviewItem,
@@ -348,7 +352,7 @@ export const TraceDetailPanel = ({
                                 Select a span to see details.
                             </div>
                         ) : (
-                            <div className="space-y-4 px-4 py-4">
+                            <div className="flex flex-col gap-4 px-4 py-4">
                                 <div className="flex flex-wrap items-start justify-between gap-3">
                                     <div className="flex flex-wrap items-start gap-2">
                                         <div>
@@ -356,7 +360,9 @@ export const TraceDetailPanel = ({
                                                 {selectedSpan.name}
                                             </div>
                                             <div className="text-muted-foreground text-xs">
-                                                {formatSpanDuration(selectedSpan)}
+                                                {formatSpanDuration(
+                                                    selectedSpan,
+                                                )}
                                             </div>
                                         </div>
                                         <TraceOutcomeBadge

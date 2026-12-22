@@ -36,14 +36,11 @@ test("screening periods use concrete Eastern dates without zone labels", () => {
 });
 
 test("compliance URLs serialize optional one-based pagination", () => {
-    assert.deepEqual(
-        validateComplianceSearch({ page: 1, pageSize: 25 }),
-        {},
-    );
-    assert.deepEqual(
-        validateComplianceSearch({ page: 2, pageSize: 50 }),
-        { page: 2, pageSize: 50 },
-    );
+    assert.deepEqual(validateComplianceSearch({ page: 1, pageSize: 25 }), {});
+    assert.deepEqual(validateComplianceSearch({ page: 2, pageSize: 50 }), {
+        page: 2,
+        pageSize: 50,
+    });
     assert.deepEqual(serializeComplianceSearch(2, 25), {
         page: 3,
     });
@@ -52,10 +49,7 @@ test("compliance URLs serialize optional one-based pagination", () => {
 test("screening status remains separate from flag decisions", () => {
     assert.equal(screeningLabel(screening), "Complete");
     assert.equal(screeningStatusVariant(screening), "outline");
-    assert.equal(
-        screeningLabel({ ...screening, needs_review: 2 }),
-        "Complete",
-    );
+    assert.equal(screeningLabel({ ...screening, needs_review: 2 }), "Complete");
     assert.equal(screeningLabel({ ...screening, pending: 1 }), "Processing");
     const incomplete = { ...screening, screened: 9, errors: 1 };
     assert.equal(screeningLabel(incomplete), "Incomplete");

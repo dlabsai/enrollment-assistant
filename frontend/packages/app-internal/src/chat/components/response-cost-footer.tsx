@@ -7,16 +7,15 @@ import {
 import { CircleDollarSign } from "lucide-react";
 import type { JSX } from "react";
 
-import {
-    formatLocaleNumber,
-    formatUsdCost,
-} from "../../lib/number-format";
+import { formatLocaleNumber, formatUsdCost } from "../../lib/number-format";
 import type { Message } from "../types";
 
 const formatTokenCount = (value: number | undefined): string =>
     value === undefined ? "-" : formatLocaleNumber(value);
 
-const responseCostRows = (message: Message): { label: string; value: string }[] => [
+const responseCostRows = (
+    message: Message,
+): { label: string; value: string }[] => [
     {
         label: "Uncached input",
         value: `${formatTokenCount(message.responseUsage?.uncachedInputTokens)} · ${formatUsdCost(message.responseCostBreakdown?.inputCost)}`,
@@ -64,7 +63,7 @@ export const renderResponseCostFooter = (
                     }
                 />
                 <TooltipContent side="top">
-                    <div className="space-y-1 text-xs">
+                    <div className="flex flex-col gap-1 text-xs">
                         {responseCostRows(message).map((row) => (
                             <div key={row.label}>
                                 {row.label}: {row.value}

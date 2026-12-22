@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import httpx
+import httpx2
 import pytest
 
 from app.stress import health_burst
@@ -44,12 +44,12 @@ def test_remote_target_requires_explicit_acknowledgement() -> None:
 
 @pytest.mark.asyncio
 async def test_health_burst_uses_all_concurrency_levels_and_rounds() -> None:
-    async def handler(request: httpx.Request) -> httpx.Response:
+    async def handler(request: httpx2.Request) -> httpx2.Response:
         assert request.url.path == "/api/utils/health-check/"
-        return httpx.Response(200, json=True)
+        return httpx2.Response(200, json=True)
 
     config = _config()
-    rounds = await health_burst.run_health_burst(config, transport=httpx.MockTransport(handler))
+    rounds = await health_burst.run_health_burst(config, transport=httpx2.MockTransport(handler))
     summaries = health_burst.summarize_run(config.concurrency, rounds)
 
     assert len(rounds) == 4
@@ -61,7 +61,7 @@ async def test_health_burst_uses_all_concurrency_levels_and_rounds() -> None:
 
 @pytest.mark.asyncio
 async def test_health_burst_reports_bad_health_payload_as_failure() -> None:
-    transport = httpx.MockTransport(lambda _request: httpx.Response(200, json={"ok": True}))
+    transport = httpx2.MockTransport(lambda _request: httpx2.Response(200, json={"ok": True}))
     config = _config(concurrency=(2,), rounds=1)
 
     rounds = await health_burst.run_health_burst(config, transport=transport)

@@ -44,9 +44,7 @@ export const registerUser = async (
 export const fetchAuthConfig = async (): Promise<AuthConfigResponse> =>
     apiGet<AuthConfigResponse>("/auth/config");
 
-export const getMicrosoftBrowserSsoStartUrl = (
-    returnTo = "/",
-): string =>
+export const getMicrosoftBrowserSsoStartUrl = (returnTo = "/"): string =>
     `${API_URL}/auth/microsoft/start?return_to=${encodeURIComponent(returnTo)}`;
 
 export const fetchCurrentUser = async (): Promise<UserProfile> =>

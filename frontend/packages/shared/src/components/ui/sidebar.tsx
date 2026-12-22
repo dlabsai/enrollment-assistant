@@ -396,9 +396,9 @@ function SidebarContent({
             className="min-h-0 flex-1"
             overflowFadeClassName="from-sidebar group-data-[collapsible=icon]:hidden"
             scrollbarAlwaysVisible
-            scrollbarClassName="group-data-[collapsible=icon]:hidden"
+            scrollbarClassName="group-data-[collapsible=icon]:data-vertical:w-1.5"
             viewportClassName={cn(
-                "flex size-full min-h-0 flex-col gap-0 pr-3 scroll-py-4 group-data-[collapsible=icon]:overflow-hidden!",
+                "flex size-full min-h-0 flex-col gap-0 pr-3 scroll-py-4",
                 className,
             )}
             viewportProps={{
@@ -558,7 +558,14 @@ function SidebarMenuButton({
             },
             props,
         ),
-        render: !tooltip ? render : <TooltipTrigger delay={0} render={render} />,
+        render: !tooltip ? (
+            render
+        ) : (
+            <TooltipTrigger
+                delay={0}
+                render={render}
+            />
+        ),
         state: {
             slot: "sidebar-menu-button",
             sidebar: "menu-button",

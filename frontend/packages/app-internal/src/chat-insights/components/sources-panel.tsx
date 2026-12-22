@@ -31,10 +31,7 @@ import {
     formatLocaleNumber,
     makeLocaleNumberFormatter,
 } from "../../lib/number-format";
-import type {
-    GroundedDocumentMetric,
-    SourceMetric,
-} from "../types";
+import type { GroundedDocumentMetric, SourceMetric } from "../types";
 
 interface SourcesPanelProps {
     sources: SourceMetric[];
@@ -101,10 +98,7 @@ export const SourcesPanel = ({
         },
         {
             category: "unused",
-            documents: Math.max(
-                0,
-                currentDocuments - currentDocumentsUsed,
-            ),
+            documents: Math.max(0, currentDocuments - currentDocumentsUsed),
             fill: "var(--color-unused)",
         },
     ];
@@ -116,7 +110,8 @@ export const SourcesPanel = ({
                     <CardHeader>
                         <CardTitle>Current KB utilization</CardTitle>
                         <CardDescription>
-                            Share of current, available documents used in this range
+                            Share of current, available documents used in this
+                            range
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="flex flex-col items-center gap-2">
@@ -149,7 +144,8 @@ export const SourcesPanel = ({
                             </div>
                             <div className="text-muted-foreground text-xs">
                                 {formatLocaleNumber(currentDocumentsUsed)} of{" "}
-                                {formatLocaleNumber(currentDocuments)} current documents
+                                {formatLocaleNumber(currentDocuments)} current
+                                documents
                             </div>
                         </div>
                     </CardContent>
@@ -192,128 +188,133 @@ export const SourcesPanel = ({
             </div>
 
             <Card>
-            <CardHeader>
-                <CardTitle>Most used supporting documents</CardTitle>
-                <CardDescription>
-                    Only documents used to support an answer are counted
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="px-0">
-                <Table className="min-w-[64rem] table-fixed">
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead className="w-[28%] whitespace-normal pl-6">
-                                Document
-                            </TableHead>
-                            <TableHead className="w-[12%]">Type</TableHead>
-                            <TableHead className="w-[19%]">
-                                Document subject
-                            </TableHead>
-                            <TableHead className="w-[17%]">
-                                Document purpose
-                            </TableHead>
-                            <TableHead className="w-[7%] text-end">
-                                Answers
-                            </TableHead>
-                            <TableHead className="w-[6%] text-end">
-                                Chats
-                            </TableHead>
-                            <TableHead className="w-[11%] pr-6">
-                                Last used
-                            </TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {documents.length === 0 ? (
+                <CardHeader>
+                    <CardTitle>Most used supporting documents</CardTitle>
+                    <CardDescription>
+                        Only documents used to support an answer are counted
+                    </CardDescription>
+                </CardHeader>
+                <CardContent className="px-0">
+                    <Table className="min-w-[64rem] table-fixed">
+                        <TableHeader>
                             <TableRow>
-                                <TableCell
-                                    className="text-muted-foreground h-24 text-center"
-                                    colSpan={7}
-                                >
-                                    No supporting documents used in this range
-                                </TableCell>
+                                <TableHead className="w-[28%] pl-6 whitespace-normal">
+                                    Document
+                                </TableHead>
+                                <TableHead className="w-[12%]">Type</TableHead>
+                                <TableHead className="w-[19%]">
+                                    Document subject
+                                </TableHead>
+                                <TableHead className="w-[17%]">
+                                    Document purpose
+                                </TableHead>
+                                <TableHead className="w-[7%] text-end">
+                                    Answers
+                                </TableHead>
+                                <TableHead className="w-[6%] text-end">
+                                    Chats
+                                </TableHead>
+                                <TableHead className="w-[11%] pr-6">
+                                    Last used
+                                </TableHead>
                             </TableRow>
-                        ) : (
-                            documents.map((document) => (
-                                <TableRow key={document.source_key}>
-                                    <TableCell className="whitespace-normal pl-6 align-top">
-                                        {document.url === "" ? (
-                                            <span className="block break-words font-medium">
-                                                {document.title}
-                                            </span>
-                                        ) : (
-                                            <a
-                                                className="flex min-w-0 items-start gap-1 font-medium whitespace-normal underline-offset-4 hover:underline"
-                                                href={document.url}
-                                                rel="noreferrer"
-                                                target="_blank"
-                                            >
-                                                <span className="min-w-0 break-words">
-                                                    {document.title}
-                                                </span>
-                                                <ExternalLink
-                                                    aria-hidden
-                                                    className="mt-0.5 size-3 shrink-0"
-                                                />
-                                            </a>
-                                        )}
-                                    </TableCell>
-                                    <TableCell className="align-top">
-                                        <Badge variant="outline">
-                                            {documentTypeLabel(
-                                                document.document_type,
-                                            )}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="whitespace-normal align-top">
-                                        <div className="flex min-w-0 flex-col items-start gap-1">
-                                            <span className="break-words">
-                                                {document.primary_subject ??
-                                                    "Pending"}
-                                            </span>
-                                            {document.secondary_subjects.map(
-                                                (subject) => (
-                                                    <Badge
-                                                        className="h-auto max-w-full justify-start break-words whitespace-normal text-left"
-                                                        key={subject}
-                                                        variant="outline"
-                                                    >
-                                                        {subject}
-                                                    </Badge>
-                                                ),
-                                            )}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="whitespace-normal align-top">
-                                        <div className="flex min-w-0 flex-col gap-1">
-                                            <span className="break-words">
-                                                {document.document_function ??
-                                                    "Pending"}
-                                            </span>
-                                            {document.confidence !== null && (
-                                                <span className="text-muted-foreground text-xs capitalize">
-                                                    {document.confidence} confidence
-                                                </span>
-                                            )}
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="text-end align-top tabular-nums">
-                                        {formatLocaleNumber(document.answers)}
-                                    </TableCell>
-                                    <TableCell className="text-end align-top tabular-nums">
-                                        {formatLocaleNumber(document.chats)}
-                                    </TableCell>
-                                    <TableCell className="pr-6 align-top text-xs tabular-nums">
-                                        {formatTableTimestamp(
-                                            document.last_used_at,
-                                        )}
+                        </TableHeader>
+                        <TableBody>
+                            {documents.length === 0 ? (
+                                <TableRow>
+                                    <TableCell
+                                        className="text-muted-foreground h-24 text-center"
+                                        colSpan={7}
+                                    >
+                                        No supporting documents used in this
+                                        range
                                     </TableCell>
                                 </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
-            </CardContent>
+                            ) : (
+                                documents.map((document) => (
+                                    <TableRow key={document.source_key}>
+                                        <TableCell className="pl-6 align-top whitespace-normal">
+                                            {document.url === "" ? (
+                                                <span className="block font-medium break-words">
+                                                    {document.title}
+                                                </span>
+                                            ) : (
+                                                <a
+                                                    className="flex min-w-0 items-start gap-1 font-medium whitespace-normal underline-offset-4 hover:underline"
+                                                    href={document.url}
+                                                    rel="noreferrer"
+                                                    target="_blank"
+                                                >
+                                                    <span className="min-w-0 break-words">
+                                                        {document.title}
+                                                    </span>
+                                                    <ExternalLink
+                                                        aria-hidden
+                                                        className="mt-0.5 size-3 shrink-0"
+                                                    />
+                                                </a>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="align-top">
+                                            <Badge variant="outline">
+                                                {documentTypeLabel(
+                                                    document.document_type,
+                                                )}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell className="align-top whitespace-normal">
+                                            <div className="flex min-w-0 flex-col items-start gap-1">
+                                                <span className="break-words">
+                                                    {document.primary_subject ??
+                                                        "Pending"}
+                                                </span>
+                                                {document.secondary_subjects.map(
+                                                    (subject) => (
+                                                        <Badge
+                                                            className="h-auto max-w-full justify-start text-left break-words whitespace-normal"
+                                                            key={subject}
+                                                            variant="outline"
+                                                        >
+                                                            {subject}
+                                                        </Badge>
+                                                    ),
+                                                )}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="align-top whitespace-normal">
+                                            <div className="flex min-w-0 flex-col gap-1">
+                                                <span className="break-words">
+                                                    {document.document_function ??
+                                                        "Pending"}
+                                                </span>
+                                                {document.confidence !==
+                                                    null && (
+                                                    <span className="text-muted-foreground text-xs capitalize">
+                                                        {document.confidence}{" "}
+                                                        confidence
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="text-end align-top tabular-nums">
+                                            {formatLocaleNumber(
+                                                document.answers,
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="text-end align-top tabular-nums">
+                                            {formatLocaleNumber(document.chats)}
+                                        </TableCell>
+                                        <TableCell className="pr-6 align-top text-xs tabular-nums">
+                                            {formatTableTimestamp(
+                                                document.last_used_at,
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
             </Card>
         </div>
     );

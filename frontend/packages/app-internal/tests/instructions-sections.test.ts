@@ -13,7 +13,9 @@ const screeningTemplate = "compliance_screening_agent_internal.j2";
 
 test("screening instructions appear as an internal compliance prompt set", () => {
     assert.deepEqual(
-        buildSections([{ filename: screeningTemplate, content: "Screen Chats." }]),
+        buildSections([
+            { filename: screeningTemplate, content: "Screen Chats." },
+        ]),
         [
             {
                 id: "screening-internal",

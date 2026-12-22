@@ -259,7 +259,8 @@ const isStreamingSummaryLog = (span: TraceSpan): boolean =>
     span.attributes?.["logfire.span_type"] === "log" &&
     span.name.startsWith("streaming response from ");
 
-const isUrlGuardrailsSpan = (span: TraceSpan): boolean => span.name === "url_guardrails";
+const isUrlGuardrailsSpan = (span: TraceSpan): boolean =>
+    span.name === "url_guardrails";
 
 const getOperationName = (span: TraceSpan): string | undefined =>
     getStringAttribute(span.attributes ?? {}, "gen_ai.operation.name");
@@ -674,10 +675,7 @@ const buildTimingRows = (
                         llmMetric === undefined
                             ? llmPhaseSpans
                             : [buildMetricSpan(detailSpan, llmMetric)],
-                    contentSpans: [
-                        ...llmPhaseSpans,
-                        ...llmPhaseStreamingLogs,
-                    ],
+                    contentSpans: [...llmPhaseSpans, ...llmPhaseStreamingLogs],
                 });
                 if (row !== undefined) {
                     rows.push(row);
@@ -900,7 +898,8 @@ export const buildSpanOverviewModel = ({
         extractToolResults,
     );
     const selectedUrlGuardrailsAttributes =
-        selectedContentSpans.find((span) => isUrlGuardrailsSpan(span))?.attributes ?? undefined;
+        selectedContentSpans.find((span) => isUrlGuardrailsSpan(span))
+            ?.attributes ?? undefined;
     const selectedUrlGuardrailsMessage =
         selectedUrlGuardrailsAttributes === undefined
             ? undefined
@@ -967,7 +966,9 @@ export const buildSpanOverviewModel = ({
                           content: stringifyValue(selectedEmbeddingInput),
                       },
                   ]
-                : !selectedIsLlm && selectedHasTools && selectedToolCalls.length > 0
+                : !selectedIsLlm &&
+                    selectedHasTools &&
+                    selectedToolCalls.length > 0
                   ? [
                         {
                             role: "assistant",
@@ -1008,11 +1009,16 @@ export const buildSpanOverviewModel = ({
 
     const hasSelectedSpan = selectedDisplaySpan !== undefined;
     const hasSummaryContent =
-        selectedIsLlm || selectedIsEmbeddings || selectedHasTools || selectedHasUrlGuardrails;
+        selectedIsLlm ||
+        selectedIsEmbeddings ||
+        selectedHasTools ||
+        selectedHasUrlGuardrails;
     const isToolSpanSummary =
         selectedHasTools && !selectedIsLlm && !selectedIsEmbeddings;
     const resolvedUrlGuardrailMessages: TraceMessage[] =
-        selectedUrlGuardrailsMessage === undefined ? [] : [selectedUrlGuardrailsMessage];
+        selectedUrlGuardrailsMessage === undefined
+            ? []
+            : [selectedUrlGuardrailsMessage];
 
     const headerRows: { label: string; value: string }[] = [];
     if (hasSelectedSpan) {

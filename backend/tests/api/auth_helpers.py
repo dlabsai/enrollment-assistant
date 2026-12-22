@@ -1,6 +1,6 @@
 from uuid import UUID  # noqa: TC003
 
-from httpx import AsyncClient
+from httpx2 import AsyncClient
 
 from app.core.config import settings
 from app.core.security import create_access_token

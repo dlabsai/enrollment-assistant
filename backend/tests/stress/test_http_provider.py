@@ -5,7 +5,7 @@ import time
 from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock
 
-import httpx
+import httpx2
 import pytest
 from openai import AsyncAzureOpenAI
 from pydantic_ai import Agent
@@ -93,8 +93,8 @@ async def test_fake_llm_service_delays_and_reports_aggregate_metrics(
 
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
         ) as client,
     ):
         started_ns = time.perf_counter_ns() - 5_000_000
@@ -139,8 +139,8 @@ async def test_fake_llm_rejects_non_synthetic_padding(monkeypatch: pytest.Monkey
 
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
         ) as client,
     ):
         response = await client.post(
@@ -170,8 +170,8 @@ async def test_fake_llm_metrics_cannot_reset_during_active_request(
 
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
         ) as client,
     ):
         request_task = asyncio.create_task(
@@ -206,8 +206,8 @@ async def test_fake_embedding_service_uses_azure_protocol_and_vector_bank(
 
     async with (
         app.router.lifespan_context(app),
-        httpx.AsyncClient(
-            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        httpx2.AsyncClient(
+            transport=httpx2.ASGITransport(app=app), base_url="http://testserver"
         ) as http_client,
     ):
         client = AsyncAzureOpenAI(
@@ -236,9 +236,9 @@ async def test_fake_embedding_service_uses_azure_protocol_and_vector_bank(
 async def test_fake_llm_client_sends_and_validates_synthetic_padding(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    response = httpx.Response(
+    response = httpx2.Response(
         200,
-        request=httpx.Request("POST", "https://127.0.0.1:8111/v1/delay"),
+        request=httpx2.Request("POST", "https://127.0.0.1:8111/v1/delay"),
         json={"ok": True, "role": "chatbot", "profile_index": 4, "response_padding": "xxx"},
     )
     client = AsyncMock()

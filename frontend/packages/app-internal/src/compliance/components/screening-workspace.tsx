@@ -1,4 +1,4 @@
-import type { ColumnDef, PaginationState } from "@tanstack/react-table";
+import type { PaginationState } from "@tanstack/react-table";
 import { Alert, AlertDescription } from "@va/shared/components/ui/alert";
 import { Badge } from "@va/shared/components/ui/badge";
 import { Button } from "@va/shared/components/ui/button";
@@ -12,12 +12,15 @@ import {
     ProgressLabel,
     ProgressValue,
 } from "@va/shared/components/ui/progress";
+import { toast } from "@va/shared/components/ui/toast";
 import { ArrowLeft, Info, RotateCcw } from "lucide-react";
 import { type JSX, useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
 
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
-import { DataTable } from "../../components/data-table";
+import {
+    DataTable,
+    type DataTableColumnDef,
+} from "../../components/data-table";
 import { HelpDialog } from "../../components/help-dialog";
 import { PageHeader, PageHeaderGroup } from "../../components/page-header";
 import { PageSection } from "../../components/page-shell";
@@ -36,11 +39,7 @@ import {
     screeningLabel,
     screeningStatusVariant,
 } from "../lib/presentation";
-import type {
-    FlagsPage,
-    FlagSummary,
-    ScreeningDetail,
-} from "../types";
+import type { FlagsPage, FlagSummary, ScreeningDetail } from "../types";
 import { FindingCategoryBadges } from "./finding-category-badges";
 import { FlagReview } from "./flag-review";
 
@@ -64,7 +63,7 @@ const flagStatusVariant = (
     return state === "confirmed" ? "secondary" : "outline";
 };
 
-const flagColumns: ColumnDef<FlagSummary>[] = [
+const flagColumns: DataTableColumnDef<FlagSummary>[] = [
     {
         accessorKey: "title",
         header: "Flag",
@@ -215,18 +214,23 @@ export const ScreeningWorkspace = ({
                 `/compliance/screenings/${screeningId}/retry`,
                 {},
             );
-            toast.success(
-                result.conversations > 0
-                    ? `Trying screening again for ${number(result.conversations)} Chat${result.conversations === 1 ? "" : "s"}.`
-                    : "No failed Chats are available to try again.",
-            );
+            toast.add({
+                title:
+                    result.conversations > 0
+                        ? `Trying screening again for ${number(result.conversations)} Chat${result.conversations === 1 ? "" : "s"}.`
+                        : "No failed Chats are available to try again.",
+                type: "success",
+            });
             refresh();
         } catch (error) {
-            toast.error(
-                error instanceof Error
-                    ? error.message
-                    : "Could not start screening again. Please try again later.",
-            );
+            toast.add({
+                priority: "high",
+                title:
+                    error instanceof Error
+                        ? error.message
+                        : "Could not start screening again. Please try again later.",
+                type: "error",
+            });
         } finally {
             setRetrying(false);
         }
@@ -384,7 +388,9 @@ export const ScreeningWorkspace = ({
                 {failure}
                 {data.admission_error !== null && (
                     <Alert variant="destructive">
-                        <AlertDescription>{data.admission_error}</AlertDescription>
+                        <AlertDescription>
+                            {data.admission_error}
+                        </AlertDescription>
                     </Alert>
                 )}
                 <HelpDialog
@@ -458,16 +464,16 @@ export const ScreeningWorkspace = ({
                                                         <span className="font-medium">
                                                             {failed.chat}
                                                         </span>
-                                                        : {failed.retryable && (
-                                                            <Badge
-                                                                className="border-amber-600/20 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-                                                                variant="outline"
-                                                            >
-                                                                Another try may help
+                                                        :{" "}
+                                                        {failed.retryable && (
+                                                            <Badge variant="warning">
+                                                                Another try may
+                                                                help
                                                             </Badge>
                                                         )}{" "}
                                                         {failed.reason}
-                                                        {failed.assistant_messages > 1 &&
+                                                        {failed.assistant_messages >
+                                                            1 &&
                                                             ` (${number(failed.assistant_messages)} selected assistant messages)`}
                                                     </li>
                                                 ))}
@@ -495,8 +501,10 @@ export const ScreeningWorkspace = ({
                             <Alert>
                                 <AlertDescription>
                                     {number(data.deleted)} assistant message
-                                    {data.deleted === 1 ? " was" : "s were"} deleted,
-                                    along with their flags.
+                                    {data.deleted === 1
+                                        ? " was"
+                                        : "s were"}{" "}
+                                    deleted, along with their flags.
                                 </AlertDescription>
                             </Alert>
                         )}

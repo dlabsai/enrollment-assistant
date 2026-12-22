@@ -86,11 +86,16 @@ class _RagPipelineLockHandle:
 
 async def try_acquire_rag_pipeline_lock(*, job_name: str) -> _RagPipelineLockHandle | None:
     connection = await engine.connect()
-    acquired = bool(
-        await connection.scalar(
-            text("SELECT pg_try_advisory_lock(:lock_id)"), {"lock_id": _RAG_PIPELINE_LOCK_ID}
+    try:
+        acquired = bool(
+            await connection.scalar(
+                text("SELECT pg_try_advisory_lock(:lock_id)"), {"lock_id": _RAG_PIPELINE_LOCK_ID}
+            )
         )
-    )
+    except BaseException:
+        await connection.close()
+        raise
+
     if not acquired:
         await connection.close()
         logger.info(
@@ -100,14 +105,6 @@ async def try_acquire_rag_pipeline_lock(*, job_name: str) -> _RagPipelineLockHan
 
     logger.debug("Acquired RAG pipeline advisory lock for %s", job_name)
     return _RagPipelineLockHandle(connection, job_name=job_name)
-
-
-async def rag_pipeline_lock_is_held() -> bool:
-    lock = await try_acquire_rag_pipeline_lock(job_name="rag_pipeline_lock_check")
-    if lock is None:
-        return True
-    await lock.release()
-    return False
 
 
 def _build_step_definitions() -> list[_PipelineStepDefinition]:
@@ -258,7 +255,12 @@ async def run_rag_sync_pipeline(
 
         async def run_vacuum() -> None:
             async with engine.execution_options(isolation_level="AUTOCOMMIT").connect() as conn:
-                for table_name in ("document", "document_content_chunk", "guardrail_url_registry"):
+                for table_name in (
+                    "document",
+                    "document_content_chunk",
+                    "guardrail_url_registry",
+                    "sensitive_input_allowlist_registry",
+                ):
                     await conn.execute(text(f"VACUUM ANALYZE {table_name}"))
 
         await run_step(

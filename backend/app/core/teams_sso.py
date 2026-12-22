@@ -1,6 +1,6 @@
 from typing import Any
 
-import httpx
+import httpx2
 from fastapi import HTTPException, status
 from joserfc import jwt
 from joserfc.errors import JoseError
@@ -76,10 +76,10 @@ async def _fetch_openid_configuration() -> dict[str, Any]:
     )
 
     try:
-        async with httpx.AsyncClient(timeout=_OPENID_CONFIGURATION_TIMEOUT_SECONDS) as client:
+        async with httpx2.AsyncClient(timeout=_OPENID_CONFIGURATION_TIMEOUT_SECONDS) as client:
             response = await client.get(configuration_url)
             response.raise_for_status()
-    except httpx.HTTPError as exc:
+    except httpx2.HTTPError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Failed to download Teams SSO metadata",
@@ -96,10 +96,10 @@ async def _fetch_openid_configuration() -> dict[str, Any]:
 
 async def _fetch_jwks(jwks_uri: str) -> KeySetSerialization:
     try:
-        async with httpx.AsyncClient(timeout=_OPENID_CONFIGURATION_TIMEOUT_SECONDS) as client:
+        async with httpx2.AsyncClient(timeout=_OPENID_CONFIGURATION_TIMEOUT_SECONDS) as client:
             response = await client.get(jwks_uri)
             response.raise_for_status()
-    except httpx.HTTPError as exc:
+    except httpx2.HTTPError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="Failed to download Teams SSO signing keys",

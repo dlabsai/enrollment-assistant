@@ -1,15 +1,10 @@
-import type {
-    TraceOutcome,
-    TraceOverviewItem,
-    TraceSpan,
-} from "../types";
+import type { TraceOutcome, TraceOverviewItem, TraceSpan } from "../types";
 
 export const getTraceSpanOutcome = (
     span: TraceSpan | undefined,
     overviewItem: TraceOverviewItem | undefined,
 ): TraceOutcome | null =>
-    overviewItem?.outcome ??
-    (span?.status_code === "ERROR" ? "error" : null);
+    overviewItem?.outcome ?? (span?.status_code === "ERROR" ? "error" : null);
 
 export const getAggregateFailedResultCount = (
     item: TraceOverviewItem | undefined,
@@ -25,7 +20,7 @@ const traceOutcomeSurfaceClass = (
         return "bg-destructive/10";
     }
     if (outcome === "error") {
-        return "bg-amber-500/10";
+        return "bg-warning/10";
     }
     return "";
 };
@@ -37,7 +32,7 @@ export const traceOutcomeRailClass = (
         return "!border-l-destructive border-l-2";
     }
     if (outcome === "error") {
-        return "!border-l-amber-600 border-l-2 dark:!border-l-amber-400";
+        return "!border-l-warning border-l-2";
     }
     return "";
 };
@@ -49,7 +44,7 @@ export const traceOutcomeRowClass = (
         .filter(Boolean)
         .join(" ");
 
-export const traceOutcomeBarClass = (
+const traceOutcomeBarClass = (
     outcome: TraceOutcome | null | undefined,
     fallback: string,
 ): string => {
@@ -57,10 +52,10 @@ export const traceOutcomeBarClass = (
         return "bg-destructive";
     }
     if (outcome === "error") {
-        return "bg-amber-600 dark:bg-amber-400";
+        return "bg-warning";
     }
     if (outcome === "pass") {
-        return "bg-emerald-600 dark:bg-emerald-400";
+        return "bg-success";
     }
     return fallback;
 };

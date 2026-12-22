@@ -48,8 +48,7 @@ export const runChatInsightAnalysis = async (
 export const createChatInsightCategory = async (
     api: AuthenticatedApi,
     input: ChatInsightCategoryInput,
-): Promise<ChatInsightCategory> =>
-    api.post("/chat-insights/categories", input);
+): Promise<ChatInsightCategory> => api.post("/chat-insights/categories", input);
 
 export const updateChatInsightCategory = async (
     api: AuthenticatedApi,

@@ -121,6 +121,7 @@ export interface Chat {
     loadingActivityLog?: LoadingActivityLogEntry[];
     parentMessageId?: string;
     hasPendingGeneration?: boolean;
+    pendingGenerationAttemptId?: string;
 }
 
 export interface ChatListItem {
@@ -148,7 +149,7 @@ export interface ChatDetailResponse {
     investigation_source_conversation_id?: string | null;
     investigation_source_message_id?: string | null;
     investigation_source_feedback_id?: string | null;
-    has_pending_generation_attempt?: boolean;
+    pending_generation_attempt_id?: string | null;
     messages: {
         id: string;
         role: "user" | "assistant";

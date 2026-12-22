@@ -150,7 +150,6 @@ export const apiGetBlob = async (
     const url = `${baseUrl}${endpoint}`;
 
     const response = await fetch(url, {
-        method: "GET",
         headers: buildHeaders(options),
         signal: options.signal,
         credentials: options.credentials,

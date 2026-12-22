@@ -17,10 +17,7 @@ import {
 import type { JSX } from "react";
 
 import { formatTableTimestamp } from "../../lib/date-format";
-import {
-    formatLocaleNumber,
-    formatUsdCost,
-} from "../../lib/number-format";
+import { formatLocaleNumber, formatUsdCost } from "../../lib/number-format";
 import { formatUsageDuration } from "../lib/formatters";
 import type { UsageTraceBasic } from "../types";
 
@@ -44,7 +41,9 @@ export const UsageTable = ({ traces }: UsageTableProps): JSX.Element => (
     <Card className="@container/card">
         <CardHeader>
             <CardTitle>Recent requests</CardTitle>
-            <CardDescription>Latest {formatLocaleNumber(traces.length)} requests</CardDescription>
+            <CardDescription>
+                Latest {formatLocaleNumber(traces.length)} requests
+            </CardDescription>
         </CardHeader>
         <CardContent className="overflow-hidden px-0">
             <div className="overflow-x-auto px-6">
@@ -91,7 +90,9 @@ export const UsageTable = ({ traces }: UsageTableProps): JSX.Element => (
                                             {formatUsdCost(trace.cost)}
                                         </TableCell>
                                         <TableCell className="text-right tabular-nums">
-                                            {formatUsageDuration(trace.duration)}
+                                            {formatUsageDuration(
+                                                trace.duration,
+                                            )}
                                         </TableCell>
                                         <TableCell>
                                             <Badge

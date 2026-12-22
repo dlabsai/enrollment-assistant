@@ -45,9 +45,7 @@ export const InsightSummaryCards = ({
             <CardHeader>
                 <CardDescription>Answers using documents</CardDescription>
                 <CardTitle className="text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-                    {formatLocaleNumber(
-                        coverage.document_grounded_answers,
-                    )}
+                    {formatLocaleNumber(coverage.document_grounded_answers)}
                 </CardTitle>
                 <CardAction>
                     <FileCheck2 className="text-muted-foreground size-5" />

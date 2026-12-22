@@ -1,13 +1,6 @@
-type MessageSourceUsage =
-    | "search"
-    | "lookup"
-    | "retrieved_by_id"
-    | "prompt";
+type MessageSourceUsage = "search" | "lookup" | "retrieved_by_id" | "prompt";
 export type GroundingSourceStatus =
-    | "pending"
-    | "selected"
-    | "no_selection"
-    | "failed";
+    "pending" | "selected" | "no_selection" | "failed";
 
 export interface MessageSourceUsed {
     key: string;
@@ -93,6 +86,5 @@ export interface LoadingIndicatorProps {
     activityLog?: LoadingActivityLogEntry[];
     variant?: "default" | "shimmer" | "ai-elements";
     showHeader?: boolean;
-    forceOpenReasoning?: boolean;
     showEmptyState?: boolean;
 }

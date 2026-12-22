@@ -98,12 +98,15 @@ export const NewScreening = ({
             setShowStarting(true);
         }, 300);
         try {
-            const screening = await api.post<ScreeningDetail>("/compliance/screenings", {
-                ...period,
-                id: requestId,
-                instructions_version_id: data.instructions.id,
-                acknowledge_overlap: acknowledgeOverlap,
-            });
+            const screening = await api.post<ScreeningDetail>(
+                "/compliance/screenings",
+                {
+                    ...period,
+                    id: requestId,
+                    instructions_version_id: data.instructions.id,
+                    acknowledge_overlap: acknowledgeOverlap,
+                },
+            );
             setConfirmingOverlap(false);
             setOpen(false);
             onStarted(screening.id);

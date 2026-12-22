@@ -72,6 +72,19 @@ async def test_fail_stale_generation_attempts_only_fails_old_pending_attempts(
         transactional_session,
         [("pending", stale), ("pending", fresh), ("completed", stale), ("failed", stale)],
     )
+    attempts[0].active_agent_stage = "chatbot"
+    attempts[0].active_agent_iteration = 1
+    attempts[0].active_agent_started_at = current_time_utc() - timedelta(minutes=1)
+    attempts[0].activity_events = [
+        {
+            "event": "agent_stage",
+            "sequence": 1,
+            "stage": "chatbot",
+            "status": "start",
+            "iteration": 1,
+        }
+    ]
+    await transactional_session.commit()
 
     failed_count = await fail_stale_generation_attempts(transactional_session)
 
@@ -82,6 +95,10 @@ async def test_fail_stale_generation_attempts_only_fails_old_pending_attempts(
         "completed",
         "failed",
     ]
+    assert attempts[0].active_agent_stage is None
+    assert attempts[0].active_agent_iteration is None
+    assert attempts[0].active_agent_started_at is None
+    assert attempts[0].activity_events is None
     assert await fail_stale_generation_attempts(transactional_session) == 0
 
 

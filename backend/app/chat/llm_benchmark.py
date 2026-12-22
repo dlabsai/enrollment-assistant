@@ -120,11 +120,7 @@ def _non_negative_int(value: str) -> int:
 
 
 def _configured_models() -> list[str]:
-    configured = [
-        item.strip()
-        for item in settings.MODELS.split(",")
-        if item.strip() and "*" not in item.strip()
-    ]
+    configured = [model for model in settings.configured_models if "*" not in model]
     role_models = [
         settings.CHATBOT_MODEL,
         settings.GUARDRAIL_MODEL,

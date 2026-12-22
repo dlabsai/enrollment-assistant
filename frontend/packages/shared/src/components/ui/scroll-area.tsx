@@ -91,7 +91,7 @@ function ScrollBar({
             data-orientation={orientation}
             orientation={orientation}
             className={cn(
-                "pointer-events-none flex touch-none p-px opacity-0 transition-opacity duration-150 select-none data-[hovering]:pointer-events-auto data-[hovering]:opacity-100 data-[scrolling]:pointer-events-auto data-[scrolling]:opacity-100 group-focus-within/scroll-area:pointer-events-auto group-focus-within/scroll-area:opacity-100 data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent",
+                "pointer-events-none flex touch-none p-px opacity-0 transition-opacity duration-150 select-none group-focus-within/scroll-area:pointer-events-auto group-focus-within/scroll-area:opacity-100 data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent data-[hovering]:pointer-events-auto data-[hovering]:opacity-100 data-[scrolling]:pointer-events-auto data-[scrolling]:opacity-100",
                 alwaysVisible && "pointer-events-auto opacity-100",
                 className,
             )}

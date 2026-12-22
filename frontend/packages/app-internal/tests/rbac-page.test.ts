@@ -13,13 +13,10 @@ const api = vi.hoisted(() => ({
     put: vi.fn<(endpoint: string, body: unknown) => Promise<unknown>>(),
 }));
 const authenticate = vi.hoisted(() => vi.fn<() => Promise<void>>());
-const toastSuccess = vi.hoisted(() => vi.fn<(message: string) => void>());
+const toastAdd = vi.hoisted(() => vi.fn());
 
-vi.mock("sonner", () => ({
-    toast: {
-        error: vi.fn(),
-        success: toastSuccess,
-    },
+vi.mock("@va/shared/components/ui/toast", () => ({
+    toast: { add: toastAdd },
 }));
 vi.mock("../src/auth/hooks/use-authenticated-api", () => ({
     useAuthenticatedApi: () => api,
@@ -113,8 +110,9 @@ const setInputValue = async (
     });
 };
 
-const tableRows = (host: HTMLElement): HTMLTableRowElement[] =>
-    [...host.querySelectorAll<HTMLTableRowElement>("tbody tr")];
+const tableRows = (host: HTMLElement): HTMLTableRowElement[] => [
+    ...host.querySelectorAll<HTMLTableRowElement>("tbody tr"),
+];
 
 const tableUserNames = (host: HTMLElement): (string | undefined)[] =>
     tableRows(host).map((row) => row.querySelector("td")?.textContent?.trim());
@@ -123,7 +121,7 @@ beforeEach(() => {
     api.get.mockReset();
     api.put.mockReset();
     authenticate.mockReset();
-    toastSuccess.mockReset();
+    toastAdd.mockReset();
     api.get.mockResolvedValue(bootstrap);
     authenticate.mockResolvedValue();
 });
@@ -161,7 +159,9 @@ test("changing a user group shows a success toast", async () => {
             await settle();
         });
 
-        assert.deepEqual(toastSuccess.mock.calls, [["User group updated"]]);
+        assert.deepEqual(toastAdd.mock.calls, [
+            [{ title: "User group updated", type: "success" }],
+        ]);
     } finally {
         await act(async () => root.unmount());
         host.remove();

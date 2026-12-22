@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import assert from "node:assert/strict";
 
-import { act, createElement, type ComponentProps } from "react";
+import { act, type ComponentProps, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, test, vi } from "vitest";
 
@@ -50,7 +50,7 @@ beforeEach(() => {
     vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(600);
 });
 afterEach(async () => {
-    await act(() => root.unmount());
+    await act(async () => root.unmount());
     container.remove();
     vi.restoreAllMocks();
 });
@@ -77,11 +77,11 @@ const clickLegend = async (label: string): Promise<void> => {
         node.textContent?.includes(label),
     );
     assert.ok(button, label);
-    await act(() => button.click());
+    await act(async () => button.click());
 };
 
 test("cost tooltip reads the plotted metric, category and tiny USD value", async () => {
-    await act(() =>
+    await act(async () =>
         root.render(
             createElement(CostChart, {
                 granularity: "day",
@@ -122,7 +122,9 @@ test("response tooltip reflects actual series units and legend visibility", asyn
         granularity: "day",
         data: [{ ...bucket, median_seconds: 12.5, p95_seconds: 40, samples }],
     };
-    await act(() => root.render(createElement(ResponsivenessChart, props)));
+    await act(async () =>
+        root.render(createElement(ResponsivenessChart, props)),
+    );
     await hover();
     assert.deepEqual(texts("label"), ["Median", "P95"]);
     assert.deepEqual(texts("value"), [
@@ -148,7 +150,7 @@ test("response tooltip reflects actual series units and legend visibility", asyn
             .length,
         1,
     );
-    await act(() =>
+    await act(async () =>
         root.render(
             createElement(ResponsivenessChart, {
                 ...props,
@@ -170,23 +172,23 @@ test("a singleton volume series stays visible with permission-aware activation",
         canInspect: true,
         onInspect,
     };
-    await act(() => root.render(createElement(ChatVolumeChart, props)));
+    await act(async () => root.render(createElement(ChatVolumeChart, props)));
     const button = container.querySelector('circle[role="button"]');
     assert.ok(button);
     const fill = button.getAttribute("fill");
     assert.ok(fill?.startsWith("var(--color-"));
     for (const key of ["Enter", " "]) {
-        await act(() =>
+        await act(async () =>
             button.dispatchEvent(
                 new KeyboardEvent("keydown", { key, bubbles: true }),
             ),
         );
     }
-    await act(() =>
+    await act(async () =>
         button.dispatchEvent(new MouseEvent("click", { bubbles: true })),
     );
     assert.deepEqual(onInspect.mock.calls, [[point], [point], [point]]);
-    await act(() =>
+    await act(async () =>
         root.render(
             createElement(ChatVolumeChart, { ...props, canInspect: false }),
         ),
@@ -194,7 +196,7 @@ test("a singleton volume series stays visible with permission-aware activation",
     assert.equal(container.querySelector('circle[role="button"]'), null);
     const marker = container.querySelector(`circle[fill="${fill}"]`);
     assert.ok(marker);
-    await act(() =>
+    await act(async () =>
         marker.dispatchEvent(new MouseEvent("click", { bubbles: true })),
     );
     assert.equal(onInspect.mock.calls.length, 3);

@@ -2,6 +2,7 @@ import logging
 from collections.abc import Sequence
 from datetime import datetime  # noqa: TC003
 from pathlib import Path
+from typing import cast
 
 from pydantic import BaseModel, TypeAdapter
 
@@ -20,7 +21,11 @@ def _dump_models_to_json_bytes[T: BaseModel](
 
 
 def _load_models[T: BaseModel](file_path: Path, model_type: type[T]) -> list[T]:
-    return TypeAdapter(list[model_type]).validate_json(file_path.read_bytes())
+    adapter = cast(
+        "TypeAdapter[list[T]]",
+        TypeAdapter(list[model_type]),  # pyright: ignore[reportInvalidTypeForm]
+    )
+    return adapter.validate_json(file_path.read_bytes())
 
 
 def _save_models[T: BaseModel](

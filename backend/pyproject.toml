@@ -8,8 +8,9 @@ dependencies = [
     "apscheduler",
     "beautifulsoup4",
     "devtools",
-    "fastapi[standard-no-fastapi-cloud-cli]",
-    "httpx",
+    "fastapi",
+    "fastapi-cli",
+    "httpx2",
     "jinja2",
     "opentelemetry-api",
     "opentelemetry-exporter-otlp-proto-http",
@@ -23,15 +24,17 @@ dependencies = [
     "pwdlib[argon2]",
     "pydantic",
     "pydantic-ai-slim[openai]",
+    "pydantic-extra-types",
     "pydantic-settings",
     "python-dotenv",
     "rich",
-    "sqlalchemy",
+    "sqlalchemy[asyncio]",
     "tenacity",
     "tiktoken",
     "joserfc",
     "openpyxl",
-    "msal>=1.38.0",
+    "msal",
+    "uvicorn[standard]",
 ]
 
 [build-system]
@@ -51,6 +54,9 @@ dev = [
 
 [tool.uv]
 exclude-newer = "3 days"
+
+[tool.deptry]
+per_rule_ignores = { DEP002 = ["fastapi-cli"] }
 
 [tool.ruff]
 line-length = 100
@@ -72,12 +78,14 @@ ignore = [
     "FBT002",  # boolean-default-value-positional-argument
     "FIX002",  # line-contains-todo
     "G004",    # logging-f-string
+    "ISC004",  # unparenthesized-implicit-string-concatenation-in-collection
     "PERF401", # manual-list-comprehension
     "PERF403", # manual-dict-comprehension    
     "PLR0911", # too-many-return-statements
     "PLR0912", # too-many-branches
     "PLR0913", # too-many-arguments
     "PLR0915", # too-many-statements
+    "PLR0917", # too-many-positional-arguments
     "S101",    # assert
     "S701",    # jinja2-autoescape-false
     "T201",    # print

@@ -51,23 +51,34 @@ export const EvalsReportSingleView = ({
             </div>
             {reportMeta !== undefined && (
                 <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
-                    <span>Generated {formatTimestamp(reportMeta.generatedAt)}</span>
+                    <span>
+                        Generated {formatTimestamp(reportMeta.generatedAt)}
+                    </span>
                     <span className="text-muted-foreground">•</span>
                     {reportMeta.isInternal !== null && (
                         <>
-                            <span>{formatEvalAudience(reportMeta.isInternal)}</span>
+                            <span>
+                                {formatEvalAudience(reportMeta.isInternal)}
+                            </span>
                             <span className="text-muted-foreground">•</span>
                         </>
                     )}
-                    <span>Repeats {formatOptionalNumber(reportMeta.repeats)}</span>
-                    <span className="text-muted-foreground">•</span>
                     <span>
-                        Concurrency {formatOptionalNumber(reportMeta.concurrency)}
+                        Repeats {formatOptionalNumber(reportMeta.repeats)}
                     </span>
                     <span className="text-muted-foreground">•</span>
-                    <span>{formatOptionalNumber(reportMeta.caseCount)} cases</span>
+                    <span>
+                        Concurrency{" "}
+                        {formatOptionalNumber(reportMeta.concurrency)}
+                    </span>
                     <span className="text-muted-foreground">•</span>
-                    <span>{formatOptionalNumber(reportMeta.runCount)} runs</span>
+                    <span>
+                        {formatOptionalNumber(reportMeta.caseCount)} cases
+                    </span>
+                    <span className="text-muted-foreground">•</span>
+                    <span>
+                        {formatOptionalNumber(reportMeta.runCount)} runs
+                    </span>
                 </div>
             )}
         </div>
@@ -75,7 +86,9 @@ export const EvalsReportSingleView = ({
             {detailError !== undefined && selectedReportId !== undefined && (
                 <InlineError
                     message={detailError}
-                    onRetry={() => { onRetryReportDetail(selectedReportId); }}
+                    onRetry={() => {
+                        onRetryReportDetail(selectedReportId);
+                    }}
                 />
             )}
             {selectedReportId === undefined ? (
@@ -83,7 +96,8 @@ export const EvalsReportSingleView = ({
                     No report selected.
                 </div>
             ) : detailLoading ||
-              (selectedReportDetail === undefined && detailError === undefined) ? (
+              (selectedReportDetail === undefined &&
+                  detailError === undefined) ? (
                 <LoadingState className="min-h-40 text-sm" />
             ) : selectedReportDetail === undefined ? null : (
                 <EvalsReportDetailView report={selectedReportDetail} />

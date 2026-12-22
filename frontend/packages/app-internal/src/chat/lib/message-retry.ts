@@ -28,9 +28,7 @@ export const createMessageRetryRequest = ({
     options: {
         parentMessageId,
         isRegeneration: isRegeneration || undefined,
-        trimToMessageId: isRegeneration
-            ? trimToMessageId
-            : parentMessageId,
+        trimToMessageId: isRegeneration ? trimToMessageId : parentMessageId,
         draftPromptTemplates: draftPromptTemplates?.map((template) => ({
             ...template,
         })),

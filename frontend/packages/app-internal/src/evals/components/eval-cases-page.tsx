@@ -1,6 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import type {
-    ColumnDef,
     OnChangeFn,
     PaginationState,
     SortingState,
@@ -33,13 +32,16 @@ import {
 } from "@va/shared/components/ui/select";
 import { Switch } from "@va/shared/components/ui/switch";
 import { Textarea } from "@va/shared/components/ui/textarea";
+import { toast } from "@va/shared/components/ui/toast";
 import { cn } from "@va/shared/lib/utils";
 import { Plus, RefreshCw, Save, Trash2, X } from "lucide-react";
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
-import { DataTable } from "../../components/data-table";
+import {
+    DataTable,
+    type DataTableColumnDef,
+} from "../../components/data-table";
 import { isDataTablePageSize } from "../../components/data-table-constants";
 import { PageHeader, PageHeaderGroup } from "../../components/page-header";
 import { PageSection, PageShell } from "../../components/page-shell";
@@ -180,8 +182,8 @@ const draftsEqual = (left: EvalCaseDraft, right: EvalCaseDraft): boolean =>
 
 const buildCaseColumns = (
     suite: EvalSuite,
-): ColumnDef<EvalCaseDefinition>[] => {
-    const columns: ColumnDef<EvalCaseDefinition>[] = [
+): DataTableColumnDef<EvalCaseDefinition>[] => {
+    const columns: DataTableColumnDef<EvalCaseDefinition>[] = [
         {
             id: "case_id",
             accessorFn: (caseDefinition) => caseDefinition.caseId,
@@ -364,8 +366,8 @@ const CaseForm = ({
                                 Internal case
                             </span>
                             <span className="text-muted-foreground text-xs">
-                                Internal cases can use staff-only sources; public
-                                cases cannot.
+                                Internal cases can use staff-only sources;
+                                public cases cannot.
                             </span>
                         </div>
                     </div>
@@ -662,15 +664,12 @@ const EvalCasesPageContent = (): JSX.Element => {
         setMode("view");
         setActionError(undefined);
         setDiscardDialogOpen(false);
-        if (selectedCase === undefined) {
-            const nextDraft = emptyDraft();
-            setDraft(nextDraft);
-            setDraftBaseline(nextDraft);
-        } else {
-            const nextDraft = draftFromCase(suite, selectedCase);
-            setDraft(nextDraft);
-            setDraftBaseline(nextDraft);
-        }
+        const nextDraft =
+            selectedCase === undefined
+                ? emptyDraft()
+                : draftFromCase(suite, selectedCase);
+        setDraft(nextDraft);
+        setDraftBaseline(nextDraft);
     };
 
     const requestCancelEditing = (): void => {
@@ -702,9 +701,10 @@ const EvalCasesPageContent = (): JSX.Element => {
             };
             const saved = await saveDraft();
             const savedDraft = draftFromCase(suite, saved);
-            toast.success(
-                mode === "new" ? "Eval case created" : "Eval case saved",
-            );
+            toast.add({
+                title: mode === "new" ? "Eval case created" : "Eval case saved",
+                type: "success",
+            });
             refreshCases();
             setMode("view");
             navigateWithSearch(() => ({ caseId: saved.caseId }));
@@ -728,7 +728,7 @@ const EvalCasesPageContent = (): JSX.Element => {
         setActionError(undefined);
         try {
             await deleteEvalCaseDefinition(api, suite, caseDefinition.caseId);
-            toast.success("Eval case deleted");
+            toast.add({ title: "Eval case deleted", type: "success" });
             setDeleteTarget(undefined);
             setMode("view");
             navigateWithSearch(() => ({ caseId: undefined }));

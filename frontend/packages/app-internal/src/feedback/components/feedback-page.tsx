@@ -1,5 +1,5 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import type { ColumnDef, SortingState } from "@tanstack/react-table";
+import type { SortingState } from "@tanstack/react-table";
 import { Badge } from "@va/shared/components/ui/badge";
 import { Button } from "@va/shared/components/ui/button";
 import {
@@ -18,11 +18,11 @@ import {
     SheetTitle,
 } from "@va/shared/components/ui/sheet";
 import { Skeleton } from "@va/shared/components/ui/skeleton";
+import { toast } from "@va/shared/components/ui/toast";
 import { UNIVERSITY_NAME } from "@va/shared/config";
 import { setDocumentTitle } from "@va/shared/lib/document-title";
 import { FileSpreadsheet, ThumbsDown, ThumbsUp } from "lucide-react";
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
-import { toast } from "sonner";
 
 import { useAuth } from "../../auth/contexts/auth-context";
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
@@ -47,7 +47,10 @@ import {
     buildUserFilterParams,
 } from "../../chats/lib/user-filter-options";
 import type { ChatUserOption } from "../../chats/types";
-import { DataTable } from "../../components/data-table";
+import {
+    DataTable,
+    type DataTableColumnDef,
+} from "../../components/data-table";
 import { getDefaultDataTablePageSize } from "../../components/data-table-constants";
 import { PageHeader, PageHeaderGroup } from "../../components/page-header";
 import { PageSection, PageShell } from "../../components/page-shell";
@@ -91,7 +94,7 @@ const FEEDBACK_PLATFORM_OPTIONS: {
     { label: "Public", value: "public" },
 ];
 
-const buildColumns = (): ColumnDef<FeedbackListRow>[] => [
+const buildColumns = (): DataTableColumnDef<FeedbackListRow>[] => [
     {
         id: "rating",
         accessorKey: "rating",
@@ -99,12 +102,12 @@ const buildColumns = (): ColumnDef<FeedbackListRow>[] => [
         enableSorting: true,
         meta: { skeleton: skeletonLine("h-5 w-28") },
         cell: ({ row }): JSX.Element => (
-            <div className="space-y-1">
+            <div className="flex flex-col gap-1">
                 <div
                     className={
                         row.original.rating === "thumbs_down"
                             ? "text-destructive inline-flex items-center gap-1"
-                            : "inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400"
+                            : "text-success inline-flex items-center gap-1"
                     }
                 >
                     {row.original.rating === "thumbs_down" ? (
@@ -539,13 +542,16 @@ export const FeedbackPage = (): JSX.Element => {
                 messageUrlBase: getResponseLinkBaseUrl(),
             });
             downloadFeedbackExcel(response);
-            toast.success("Exported feedback");
+            toast.add({ title: "Exported feedback", type: "success" });
         } catch (error_) {
-            toast.error(
-                error_ instanceof Error
-                    ? error_.message
-                    : "Failed to export feedback",
-            );
+            toast.add({
+                priority: "high",
+                title:
+                    error_ instanceof Error
+                        ? error_.message
+                        : "Failed to export feedback",
+                type: "error",
+            });
         } finally {
             setExporting(false);
         }

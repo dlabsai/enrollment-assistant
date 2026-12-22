@@ -4,6 +4,18 @@
 @source "../../shared/src/**/*.{ts,tsx}";
 @source "../../../node_modules/.pnpm/node_modules/streamdown/dist/*.js";
 
+@theme inline {
+    --color-update-unseen: var(--update-unseen);
+}
+
+:root {
+    --update-unseen: var(--color-amber-500);
+}
+
+.dark {
+    --update-unseen: var(--color-amber-400);
+}
+
 .trace-timeline-row {
     background-color: var(--background);
 }
@@ -42,19 +54,11 @@
 }
 
 .trace-tree-line {
-    border-color: color-mix(
-        in oklab,
-        var(--foreground) 30%,
-        var(--background)
-    );
+    border-color: color-mix(in oklab, var(--foreground) 30%, var(--background));
 }
 
 .dark .trace-tree-line {
-    border-color: color-mix(
-        in oklab,
-        var(--foreground) 42%,
-        var(--background)
-    );
+    border-color: color-mix(in oklab, var(--foreground) 42%, var(--background));
 }
 
 .trace-timeline-row.trace-timeline-failure {

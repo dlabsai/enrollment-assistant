@@ -16,7 +16,14 @@ import {
 } from "@va/shared/components/ui/field";
 import { Spinner } from "@va/shared/components/ui/spinner";
 import { Textarea } from "@va/shared/components/ui/textarea";
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipProvider,
+    TooltipTrigger,
+} from "@va/shared/components/ui/tooltip";
 import { cn } from "@va/shared/lib/utils";
+import { Info } from "lucide-react";
 import {
     type JSX,
     type SyntheticEvent,
@@ -44,6 +51,30 @@ interface PersonalInstructionsFormProps {
     onSave: (value: string) => void;
     onCancel: () => void;
 }
+
+const PersonalInstructionsInfo = (): JSX.Element => (
+    <TooltipProvider delay={0}>
+        <Tooltip>
+            <TooltipTrigger
+                render={
+                    <Button
+                        aria-label="About personal instructions"
+                        size="icon-sm"
+                        type="button"
+                        variant="ghost"
+                    >
+                        <Info />
+                    </Button>
+                }
+            />
+            <TooltipContent className="max-w-xs">
+                Tailor how VA Enrollment responds to you — share your role,
+                focus, or preferred style, and it will adapt its answers to fit
+                your needs.
+            </TooltipContent>
+        </Tooltip>
+    </TooltipProvider>
+);
 
 const PersonalInstructionsForm = ({
     initialValue,
@@ -80,7 +111,10 @@ const PersonalInstructionsForm = ({
                     data-disabled={loading || saving}
                     data-invalid={invalid}
                 >
-                    <FieldLabel htmlFor={fieldId}>
+                    <FieldLabel
+                        className="sr-only"
+                        htmlFor={fieldId}
+                    >
                         Personal instructions
                     </FieldLabel>
                     <Textarea
@@ -153,9 +187,7 @@ export const UserSettingsDialog = ({
         async (signal: AbortSignal) => fetchUserSettings(api, signal),
         [api],
     );
-    const { data, error, refresh } = useAsyncData<
-        UserSettings | undefined
-    >({
+    const { data, error, refresh } = useAsyncData<UserSettings | undefined>({
         errorMessage: "Could not load your settings. Try again.",
         initialData: undefined,
         load,
@@ -203,7 +235,10 @@ export const UserSettingsDialog = ({
                 showCloseButton={!saving}
             >
                 <DialogHeader>
-                    <DialogTitle>Settings</DialogTitle>
+                    <DialogTitle className="flex items-center gap-1">
+                        Personal instructions
+                        <PersonalInstructionsInfo />
+                    </DialogTitle>
                 </DialogHeader>
                 {error === undefined ? (
                     <PersonalInstructionsForm

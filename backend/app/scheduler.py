@@ -1,5 +1,6 @@
 import logging
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -9,7 +10,17 @@ from app.chat.generation_attempts import fail_stale_generation_attempts
 from app.chat_insights.scheduled import admit_nightly_run
 from app.compliance.scheduled import SCHEDULER_TIMEZONE, admit_daily_screening
 from app.core.db import engine, get_session
-from app.rag.pipeline import RagPipelineAlreadyRunningError, run_rag_sync_pipeline
+from app.rag.build_notifications import publish_rag_build_notification
+from app.rag.job_tracking import (
+    ORPHANED_RAG_BUILD_ERROR_MESSAGE,
+    fail_orphaned_rag_build_jobs,
+    stale_rag_build_job_candidates_exist,
+)
+from app.rag.pipeline import (
+    RagPipelineAlreadyRunningError,
+    run_rag_sync_pipeline,
+    try_acquire_rag_pipeline_lock,
+)
 from app.utils import current_time_utc
 
 if TYPE_CHECKING:
@@ -22,6 +33,7 @@ scheduler = AsyncIOScheduler()
 _SYNC_DATA_LOCK_ID = 20_260_407_03
 _SCHEDULED_SCREENING_LOCK_ID = 20_260_407_04
 _CHAT_INSIGHTS_LOCK_ID = 20_260_919_02
+_RAG_BUILD_RECONCILIATION_GRACE_PERIOD = timedelta(minutes=5)
 
 
 def configure_scheduler_jobs() -> None:
@@ -33,6 +45,16 @@ def configure_scheduler_jobs() -> None:
         max_instances=1,
         coalesce=True,
         id="fail_stale_generation_attempts",
+        replace_existing=True,
+    )
+    scheduler.add_job(  # type: ignore[call-arg]
+        reconcile_orphaned_rag_build_jobs_job,
+        trigger="interval",
+        minutes=1,
+        next_run_time=current_time_utc(),
+        max_instances=1,
+        coalesce=True,
+        id="reconcile_orphaned_rag_build_jobs",
         replace_existing=True,
     )
     scheduler.add_job(  # type: ignore[call-arg]
@@ -96,6 +118,41 @@ async def fail_stale_generation_attempts_job() -> None:
             logger.warning("Marked %d stale chat generation attempts as failed", failed_count)
     except Exception:
         logger.exception("Stale chat generation attempt sweep failed")
+
+
+async def reconcile_orphaned_rag_build_jobs_job() -> None:
+    started_before = current_time_utc() - _RAG_BUILD_RECONCILIATION_GRACE_PERIOD
+    try:
+        if not await stale_rag_build_job_candidates_exist(started_before=started_before):
+            return
+
+        lock = await try_acquire_rag_pipeline_lock(job_name="reconcile_orphaned_rag_build_jobs")
+        if lock is None:
+            return
+
+        try:
+            job_ids = await fail_orphaned_rag_build_jobs(started_before=started_before)
+        finally:
+            await lock.release()
+
+        if not job_ids:
+            return
+
+        logger.warning(
+            "Marked %d orphaned RAG build job(s) as failed: %s",
+            len(job_ids),
+            ", ".join(str(job_id) for job_id in job_ids),
+        )
+        for job_id in job_ids:
+            payload_job_id = str(job_id)
+            await publish_rag_build_notification(
+                "error", {"job_id": payload_job_id, "message": ORPHANED_RAG_BUILD_ERROR_MESSAGE}
+            )
+            await publish_rag_build_notification(
+                "status", {"job_id": payload_job_id, "status": "error", "exit_code": 1}
+            )
+    except Exception:
+        logger.exception("Orphaned RAG build reconciliation failed")
 
 
 async def scheduled_chat_insights_job() -> None:

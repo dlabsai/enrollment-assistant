@@ -1,5 +1,6 @@
 import { ErrorDialog } from "@va/shared/components/dialog";
 import { useSTT } from "@va/shared/hooks/use-stt";
+import { useToastViewportBottomOcclusion } from "@va/shared/hooks/use-toast-viewport-bottom-occlusion";
 import { useTTS } from "@va/shared/hooks/use-tts";
 import { markdownToPlainText } from "@va/shared/lib/markdown";
 import { cn } from "@va/shared/lib/utils";
@@ -44,6 +45,9 @@ interface ChatProps {
     hideMessageFooterUntilHover?: boolean;
     composerAccessory?: ReactNode;
     composerActionsAccessory?: ReactNode;
+    /** Rendered directly above the input box, inside the composer container. */
+    composerFocusRequest?: number;
+    composerNotice?: ReactNode;
     highlightQuery?: string;
     highlightPhrase?: boolean;
     focusMessageId?: string;
@@ -78,6 +82,8 @@ export const Chat = ({
     hideMessageFooterUntilHover = false,
     composerAccessory,
     composerActionsAccessory,
+    composerFocusRequest,
+    composerNotice,
     highlightQuery,
     highlightPhrase = false,
     focusMessageId,
@@ -224,20 +230,26 @@ export const Chat = ({
 
     const overlayRootRef = useRef<HTMLDivElement | null>(null);
     const composerRef = useRef<HTMLDivElement | null>(null);
+    const composerContentRef = useRef<HTMLDivElement | null>(null);
+    const setToastViewportBottomOcclusion = useToastViewportBottomOcclusion();
 
     useLayoutEffect((): undefined | (() => void) => {
         if (!overlayComposer) {
+            setToastViewportBottomOcclusion(undefined);
             return undefined;
         }
 
         const overlayRoot = overlayRootRef.current;
         if (!overlayRoot) {
+            setToastViewportBottomOcclusion(undefined);
             return undefined;
         }
 
         const element = composerRef.current;
-        if (!canSendMessages || !element) {
+        const content = composerContentRef.current;
+        if (!canSendMessages || !element || !content) {
             overlayRoot.style.setProperty("--chat-composer-height", "0px");
+            setToastViewportBottomOcclusion(undefined);
             return undefined;
         }
 
@@ -249,6 +261,10 @@ export const Chat = ({
                 "--chat-composer-height",
                 `${nextHeight}px`,
             );
+            setToastViewportBottomOcclusion({
+                occluder: content,
+                pixels: nextHeight,
+            });
         };
 
         const observer = new ResizeObserver(() => {
@@ -260,8 +276,9 @@ export const Chat = ({
 
         return () => {
             observer.disconnect();
+            setToastViewportBottomOcclusion(undefined);
         };
-    }, [overlayComposer, canSendMessages]);
+    }, [overlayComposer, canSendMessages, setToastViewportBottomOcclusion]);
 
     return (
         <div className="flex h-full min-h-0 flex-col overflow-hidden">
@@ -334,7 +351,9 @@ export const Chat = ({
                                         "pointer-events-auto",
                                         contentContainerClassName,
                                     )}
+                                    ref={composerContentRef}
                                 >
+                                    {composerNotice}
                                     <InputBox
                                         accessory={composerAccessory}
                                         actionsAccessory={
@@ -343,6 +362,7 @@ export const Chat = ({
                                         disabled={
                                             !canSendMessages || composerDisabled
                                         }
+                                        focusRequest={composerFocusRequest}
                                         isLoading={isLoading}
                                         isRecording={
                                             sttSupported ? isRecording : false
@@ -407,12 +427,14 @@ export const Chat = ({
                             data-slot="chat-composer-container"
                         >
                             <div className={contentContainerClassName}>
+                                {composerNotice}
                                 <InputBox
                                     accessory={composerAccessory}
                                     actionsAccessory={composerActionsAccessory}
                                     disabled={
                                         !canSendMessages || composerDisabled
                                     }
+                                    focusRequest={composerFocusRequest}
                                     isLoading={isLoading}
                                     isRecording={
                                         sttSupported ? isRecording : false

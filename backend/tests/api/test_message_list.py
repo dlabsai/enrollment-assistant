@@ -2,7 +2,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.rbac import SystemGroupSlug, get_group_for_slug
@@ -214,11 +214,7 @@ async def test_message_list_filters_and_sorts_guardrail_outcomes(
     transactional_session.add(reviewer)
     await transactional_session.flush()
     conversation = Conversation(
-        title="Guardrail outcomes",
-        user=False,
-        project="postuni",
-        user_id=reviewer.id,
-        is_public=False,
+        title="Guardrail outcomes", user=False, project="demo", user_id=reviewer.id, is_public=False
     )
     clean = Message(role="assistant", content="Clean", conversation=conversation)
     blocked = Message(

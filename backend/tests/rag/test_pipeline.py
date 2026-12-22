@@ -116,6 +116,7 @@ async def test_pipeline_ingests_demo_corpus_before_build(monkeypatch: pytest.Mon
         "VACUUM ANALYZE document",
         "VACUUM ANALYZE document_content_chunk",
         "VACUUM ANALYZE guardrail_url_registry",
+        "VACUUM ANALYZE sensitive_input_allowlist_registry",
     ]
     assert any(statuses["demo_corpus_ingest"] == "completed" for statuses in progress_statuses)
 

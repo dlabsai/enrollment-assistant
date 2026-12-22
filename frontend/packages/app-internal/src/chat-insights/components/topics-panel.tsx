@@ -12,11 +12,7 @@ import { Separator } from "@va/shared/components/ui/separator";
 import { type JSX, useMemo, useState } from "react";
 
 import { formatLocaleNumber } from "../../lib/number-format";
-import type {
-    RequestTypeMetric,
-    TopicMetric,
-    TopicPairMetric,
-} from "../types";
+import type { RequestTypeMetric, TopicMetric, TopicPairMetric } from "../types";
 
 interface TopicsPanelProps {
     topics: TopicMetric[];
@@ -37,7 +33,10 @@ export const TopicsPanel = ({
         () => topics.find((topic) => topic.key === selectedKey) ?? topics[0],
         [selectedKey, topics],
     );
-    const maxMentions = Math.max(1, ...topics.map((topic) => topic.mention_chats));
+    const maxMentions = Math.max(
+        1,
+        ...topics.map((topic) => topic.mention_chats),
+    );
     const requestTotal = requestTypes.reduce(
         (total, item) => total + item.chats,
         0,
@@ -49,8 +48,9 @@ export const TopicsPanel = ({
                 <CardHeader>
                     <CardTitle>Topics in staff questions</CardTitle>
                     <CardDescription>
-                        Each chat counts once for every topic it contains. Select
-                        a row for its definition and supporting documents.
+                        Each chat counts once for every topic it contains.
+                        Select a row for its definition and supporting
+                        documents.
                     </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col gap-2">
@@ -94,7 +94,9 @@ export const TopicsPanel = ({
             <div className="flex flex-col gap-4">
                 <Card>
                     <CardHeader>
-                        <CardTitle>{selected?.name ?? "Topic detail"}</CardTitle>
+                        <CardTitle>
+                            {selected?.name ?? "Topic detail"}
+                        </CardTitle>
                         <CardDescription>
                             {selected?.description ??
                                 "Run analysis to populate topic details."}
@@ -133,8 +135,8 @@ export const TopicsPanel = ({
                                     {selected.top_document_subjects.length ===
                                     0 ? (
                                         <span className="text-muted-foreground text-sm">
-                                            No supporting documents used in
-                                            this range
+                                            No supporting documents used in this
+                                            range
                                         </span>
                                     ) : (
                                         selected.top_document_subjects.map(

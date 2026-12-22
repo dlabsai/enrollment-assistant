@@ -13,7 +13,6 @@ import {
     Percent,
     UserPlus,
     UserRoundX,
-    Users,
 } from "lucide-react";
 import type { JSX, ReactNode } from "react";
 
@@ -26,8 +25,7 @@ interface AdoptionSummaryCardsProps {
 
 const cardGridBaseClassName =
     "*:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card dark:*:data-[slot=card]:bg-card grid grid-cols-1 gap-4 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:shadow-xs";
-const accountCardGridClassName = `${cardGridBaseClassName} @xl/main:grid-cols-2 @4xl/main:grid-cols-3`;
-const adoptionCardGridClassName = `${cardGridBaseClassName} @xl/main:grid-cols-2 @5xl/main:grid-cols-4`;
+const cardGridClassName = `${cardGridBaseClassName} @xl/main:grid-cols-2 @4xl/main:grid-cols-3`;
 const valueClassName =
     "text-2xl font-semibold tabular-nums @[250px]/card:text-3xl";
 
@@ -74,7 +72,7 @@ export const AccountSummaryCards = ({
     return (
         <section className="flex flex-col gap-3">
             <h2 className="text-lg font-semibold">New accounts</h2>
-            <div className={accountCardGridClassName}>
+            <div className={cardGridClassName}>
                 <SummaryCard
                     description="Created during the selected range"
                     icon={<UserPlus className="text-muted-foreground size-5" />}
@@ -113,13 +111,7 @@ export const AdoptionSummaryCards = ({
 }: AdoptionSummaryCardsProps): JSX.Element => (
     <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold">Adoption</h2>
-        <div className={adoptionCardGridClassName}>
-            <SummaryCard
-                description="Active on the latest day"
-                icon={<Users className="text-muted-foreground size-5" />}
-                title="Daily active users"
-                value={formatLocaleNumber(summary.latest_daily_active_users)}
-            />
+        <div className={cardGridClassName}>
             <SummaryCard
                 description="Active in the latest rolling 30 days"
                 icon={<CalendarDays className="text-muted-foreground size-5" />}
@@ -127,14 +119,25 @@ export const AdoptionSummaryCards = ({
                 value={formatLocaleNumber(summary.monthly_active_users)}
             />
             <SummaryCard
-                description="Mean across the selected range"
+                description={
+                    summary.average_daily_active_users === null
+                        ? "Select at least 24 hours"
+                        : "People per 24 hours, on average"
+                }
                 icon={
                     <ChartNoAxesCombined className="text-muted-foreground size-5" />
                 }
                 title="Average daily users"
-                value={formatLocaleNumber(summary.average_daily_active_users, {
-                    maximumFractionDigits: 1,
-                })}
+                value={
+                    summary.average_daily_active_users === null
+                        ? "—"
+                        : formatLocaleNumber(
+                              summary.average_daily_active_users,
+                              {
+                                  maximumFractionDigits: 1,
+                              },
+                          )
+                }
             />
             <SummaryCard
                 description="Share of monthly users active on the latest day"

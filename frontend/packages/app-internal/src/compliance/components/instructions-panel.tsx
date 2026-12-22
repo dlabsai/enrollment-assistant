@@ -1,4 +1,4 @@
-import type { ColumnDef, PaginationState } from "@tanstack/react-table";
+import type { PaginationState } from "@tanstack/react-table";
 import { ConfirmDialog } from "@va/shared/components/dialog";
 import { Alert, AlertDescription } from "@va/shared/components/ui/alert";
 import { Button } from "@va/shared/components/ui/button";
@@ -17,15 +17,18 @@ import {
     CollapsibleTrigger,
 } from "@va/shared/components/ui/collapsible";
 import { Textarea } from "@va/shared/components/ui/textarea";
+import { toast } from "@va/shared/components/ui/toast";
 import { isApiError } from "@va/shared/lib/api-client";
 import { Pencil, RotateCcw, Save, X } from "lucide-react";
 import { type JSX, useCallback, useState } from "react";
-import { toast } from "sonner";
 
 import { useAuth } from "../../auth/contexts/auth-context";
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
 import { hasPermission } from "../../auth/lib/permissions";
-import { DataTable } from "../../components/data-table";
+import {
+    DataTable,
+    type DataTableColumnDef,
+} from "../../components/data-table";
 import { getDefaultDataTablePageSize } from "../../components/data-table-constants";
 import { InlineError, LoadingState } from "../../components/page-state";
 import { formatTableTimestamp } from "../../lib/date-format";
@@ -43,7 +46,7 @@ interface Draft {
     baseId?: string;
 }
 
-const instructionColumns: ColumnDef<InstructionsVersion>[] = [
+const instructionColumns: DataTableColumnDef<InstructionsVersion>[] = [
     { accessorKey: "number", header: "Version" },
     {
         accessorKey: "created_at",
@@ -138,11 +141,12 @@ export const InstructionsPanel = (): JSX.Element => {
                     : { ...previous, pageIndex: 0 },
             );
             data.refresh();
-            toast.success(
-                restoring
+            toast.add({
+                title: restoring
                     ? "Restored as a new saved version. Future screenings will use it."
                     : "Instructions saved. Future screenings will use this version.",
-            );
+                type: "success",
+            });
         } catch (error_) {
             if (isApiError(error_) && error_.status === 409) {
                 data.refresh();
@@ -202,8 +206,8 @@ export const InstructionsPanel = (): JSX.Element => {
                 <Alert>
                     <AlertDescription className="flex flex-col gap-3">
                         <p>
-                            The saved instructions changed while you were editing.
-                            Your draft is still here.
+                            The saved instructions changed while you were
+                            editing. Your draft is still here.
                         </p>
                         {current?.id === draft.baseId ? (
                             <p>Reload the latest version before continuing.</p>
@@ -219,7 +223,8 @@ export const InstructionsPanel = (): JSX.Element => {
                                             />
                                         }
                                     >
-                                        Review latest saved instructions (Version {current.number})
+                                        Review latest saved instructions
+                                        (Version {current.number})
                                     </CollapsibleTrigger>
                                     <CollapsibleContent>
                                         <p className="mt-2 break-words whitespace-pre-wrap">
@@ -254,8 +259,8 @@ export const InstructionsPanel = (): JSX.Element => {
                                 <CardTitle>Current instructions</CardTitle>
                                 <CardDescription>
                                     Version {current.number} · Saved{" "}
-                                    {formatTableTimestamp(current.created_at)} by{" "}
-                                    {current.author}
+                                    {formatTableTimestamp(current.created_at)}{" "}
+                                    by {current.author}
                                 </CardDescription>
                             </>
                         )}
@@ -344,9 +349,7 @@ export const InstructionsPanel = (): JSX.Element => {
                             <X data-icon="inline-start" />
                             Cancel
                         </Button>
-                        {pending && (
-                            <LoadingState variant="inline" />
-                        )}
+                        {pending && <LoadingState variant="inline" />}
                     </CardFooter>
                 )}
             </Card>

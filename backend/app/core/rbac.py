@@ -181,9 +181,11 @@ PERMISSION_DEFINITIONS: tuple[PermissionDefinition, ...] = (
     ),
     PermissionDefinition(
         key=PermissionKey.ACCESS_RAG_VIEWER,
-        label="KB Viewer page",
-        description="Access the KB Viewer page.",
-        category="pages",
+        label="Resources: developer diagnostics",
+        description=(
+            "Inspect retrieval results, indexed chunks, and technical metadata within Resources."
+        ),
+        category="resources",
     ),
     PermissionDefinition(
         key=PermissionKey.ACCESS_RESOURCES,

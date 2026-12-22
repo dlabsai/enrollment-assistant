@@ -69,7 +69,7 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from sqlalchemy import ColumnElement
+    from sqlalchemy import ColumnElement, Row
     from sqlalchemy.ext.asyncio import AsyncSession
 
 RUN_LEASE = timedelta(seconds=90)
@@ -617,17 +617,14 @@ async def prepare_run(session: AsyncSession, run: ChatInsightRun) -> PreparedRun
                     current_document,
                 )
 
-    existing_reference_rows: list[tuple[UUID, UUID]] = (
-        list(
-            (
-                await session.execute(
-                    select(
-                        GroundingDocumentReference.id,
-                        GroundingDocumentReference.assistant_message_id,
-                    ).where(GroundingDocumentReference.conversation_id.in_(conversation_ids))
-                )
-            ).tuples()
-        )
+    existing_reference_rows: Sequence[Row[UUID, UUID]] = (
+        (
+            await session.execute(
+                select(
+                    GroundingDocumentReference.id, GroundingDocumentReference.assistant_message_id
+                ).where(GroundingDocumentReference.conversation_id.in_(conversation_ids))
+            )
+        ).all()
         if conversation_ids
         else []
     )
@@ -999,22 +996,20 @@ async def finish_run(
             )
         )
 
-    classification_rows: list[tuple[UUID, str, str]] = (
-        list(
-            (
-                await session.execute(
-                    select(
-                        ConversationTopicClassification.conversation_id,
-                        ConversationTopicClassification.branch_hash,
-                        ConversationTopicClassification.classifier_fingerprint,
-                    ).where(
-                        ConversationTopicClassification.taxonomy_revision_id
-                        == run.taxonomy_revision_id,
-                        ConversationTopicClassification.conversation_id.in_(eligible_ids),
-                    )
+    classification_rows: Sequence[Row[UUID, str, str]] = (
+        (
+            await session.execute(
+                select(
+                    ConversationTopicClassification.conversation_id,
+                    ConversationTopicClassification.branch_hash,
+                    ConversationTopicClassification.classifier_fingerprint,
+                ).where(
+                    ConversationTopicClassification.taxonomy_revision_id
+                    == run.taxonomy_revision_id,
+                    ConversationTopicClassification.conversation_id.in_(eligible_ids),
                 )
-            ).tuples()
-        )
+            )
+        ).all()
         if eligible_ids
         else []
     )
@@ -1025,18 +1020,16 @@ async def finish_run(
     )
     document_input_by_key = {item.source_key: item for item in prepared.all_documents}
     document_keys = list(document_input_by_key)
-    document_classification_rows: list[tuple[str, str, str]] = (
-        list(
-            (
-                await session.execute(
-                    select(
-                        GroundingDocumentClassification.source_key,
-                        GroundingDocumentClassification.content_hash,
-                        GroundingDocumentClassification.classifier_fingerprint,
-                    ).where(GroundingDocumentClassification.source_key.in_(document_keys))
-                )
-            ).tuples()
-        )
+    document_classification_rows: Sequence[Row[str, str, str]] = (
+        (
+            await session.execute(
+                select(
+                    GroundingDocumentClassification.source_key,
+                    GroundingDocumentClassification.content_hash,
+                    GroundingDocumentClassification.classifier_fingerprint,
+                ).where(GroundingDocumentClassification.source_key.in_(document_keys))
+            )
+        ).all()
         if document_keys
         else []
     )

@@ -37,12 +37,9 @@ const withTimeout = async <T>(
     timeoutMs: number,
     message: string,
 ): Promise<T> => {
-    const timeoutState: {
-        handle?: ReturnType<typeof window.setTimeout>;
-    } = {};
+    const timeoutState: { handle?: number } = {};
 
-    const timeoutPromise = new Promise<never>((unusedResolve, reject) => {
-        void unusedResolve;
+    const timeoutPromise = new Promise<never>((_resolve, reject) => {
         timeoutState.handle = window.setTimeout(() => {
             reject(new Error(message));
         }, timeoutMs);

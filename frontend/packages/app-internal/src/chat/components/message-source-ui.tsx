@@ -15,7 +15,8 @@ import type {
     MessageSourcePanelState,
 } from "./message-source-state";
 
-const EMPTY_GROUNDING_MESSAGE = "No specific sources were identified for this answer.";
+const EMPTY_GROUNDING_MESSAGE =
+    "No specific sources were identified for this answer.";
 
 const canShowSourcesButton = (
     message: MessageSourcePanelMessage,
@@ -140,11 +141,11 @@ export const MessageSourceButtons = ({
                         }
                     >
                         {sourcesPending ? (
-                            <Spinner className="size-4" />
+                            <Spinner />
                         ) : sourcesFailed ? (
-                            <CircleAlert className="size-4" />
+                            <CircleAlert />
                         ) : (
-                            <BookOpen className="size-4" />
+                            <BookOpen />
                         )}
                         <span className="sr-only">{sourcesLabel}</span>
                     </Button>
@@ -169,14 +170,16 @@ export const MessageSourceButtons = ({
                         type="button"
                         variant={toolsOpen ? "secondary" : "ghost"}
                     >
-                        <Wrench className="size-4" />
+                        <Wrench />
                         <span className="sr-only">
                             {toolsOpen ? "Hide tools" : "Show tools"}
                         </span>
                     </Button>
                 }
             />
-            <TooltipContent>{toolsOpen ? "Hide tools" : "Show tools"}</TooltipContent>
+            <TooltipContent>
+                {toolsOpen ? "Hide tools" : "Show tools"}
+            </TooltipContent>
         </Tooltip>
     ) : undefined;
 
@@ -215,7 +218,7 @@ export const MessageSourcePanels = ({
     }
 
     return (
-        <div className="space-y-2">
+        <div className="flex flex-col gap-2">
             {canOpenSourcesPanel(message, canViewSources) &&
             state.sourcesOpenMessageIds.has(message.id) ? (
                 <SourceLinks

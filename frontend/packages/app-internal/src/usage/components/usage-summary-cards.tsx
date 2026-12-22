@@ -1,10 +1,4 @@
 import {
-    IconClock,
-    IconCoin,
-    IconMessage,
-    IconSearch,
-} from "@tabler/icons-react";
-import {
     Card,
     CardAction,
     CardDescription,
@@ -12,12 +6,10 @@ import {
     CardHeader,
     CardTitle,
 } from "@va/shared/components/ui/card";
+import { Clock3, Coins, MessageSquare, Search } from "lucide-react";
 import type { JSX } from "react";
 
-import {
-    formatLocaleNumber,
-    formatUsdCost,
-} from "../../lib/number-format";
+import { formatLocaleNumber, formatUsdCost } from "../../lib/number-format";
 import { formatUsageDuration } from "../lib/formatters";
 import type { UsageSummary } from "../types";
 
@@ -39,7 +31,7 @@ export const LlmSummaryCards = ({
                     {formatLocaleNumber(summary.totalRequests)}
                 </CardTitle>
                 <CardAction>
-                    <IconMessage className="text-muted-foreground size-5" />
+                    <MessageSquare className="text-muted-foreground size-5" />
                 </CardAction>
             </CardHeader>
             <CardFooter className="flex-col items-start gap-1.5 text-sm">
@@ -59,7 +51,7 @@ export const LlmSummaryCards = ({
                     {formatUsdCost(summary.totalCost)}
                 </CardTitle>
                 <CardAction>
-                    <IconCoin className="text-muted-foreground size-5" />
+                    <Coins className="text-muted-foreground size-5" />
                 </CardAction>
             </CardHeader>
             <CardFooter className="flex-col items-start gap-1.5 text-sm">
@@ -79,7 +71,7 @@ export const LlmSummaryCards = ({
                     {formatUsageDuration(summary.avgDuration)}
                 </CardTitle>
                 <CardAction>
-                    <IconClock className="text-muted-foreground size-5" />
+                    <Clock3 className="text-muted-foreground size-5" />
                 </CardAction>
             </CardHeader>
             <CardFooter className="flex-col items-start gap-1.5 text-sm">
@@ -103,12 +95,13 @@ export const EmbeddingSummaryCards = ({
                     {formatLocaleNumber(summary.totalEmbeddingRequests)}
                 </CardTitle>
                 <CardAction>
-                    <IconSearch className="text-muted-foreground size-5" />
+                    <Search className="text-muted-foreground size-5" />
                 </CardAction>
             </CardHeader>
             <CardFooter className="flex-col items-start gap-1.5 text-sm">
                 <div className="line-clamp-1 flex gap-2 font-medium">
-                    {formatLocaleNumber(summary.totalEmbeddingTokens)} tokens used
+                    {formatLocaleNumber(summary.totalEmbeddingTokens)} tokens
+                    used
                 </div>
                 <div className="text-muted-foreground">Input tokens</div>
             </CardFooter>
@@ -121,7 +114,7 @@ export const EmbeddingSummaryCards = ({
                     {formatUsdCost(summary.totalEmbeddingCost)}
                 </CardTitle>
                 <CardAction>
-                    <IconCoin className="text-muted-foreground size-5" />
+                    <Coins className="text-muted-foreground size-5" />
                 </CardAction>
             </CardHeader>
             <CardFooter className="flex-col items-start gap-1.5 text-sm">
@@ -141,7 +134,7 @@ export const EmbeddingSummaryCards = ({
                     {formatUsageDuration(summary.totalEmbeddingAvgDuration)}
                 </CardTitle>
                 <CardAction>
-                    <IconClock className="text-muted-foreground size-5" />
+                    <Clock3 className="text-muted-foreground size-5" />
                 </CardAction>
             </CardHeader>
             <CardFooter className="flex-col items-start gap-1.5 text-sm">

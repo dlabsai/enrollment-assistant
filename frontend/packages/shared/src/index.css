@@ -43,6 +43,8 @@
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
@@ -84,6 +86,8 @@
     --color-accent: var(--accent);
     --color-accent-foreground: var(--accent-foreground);
     --color-destructive: var(--destructive);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
@@ -184,6 +188,8 @@
     --accent: var(--color-shadcn-light-secondary);
     --accent-foreground: var(--color-shadcn-light-primary);
     --destructive: var(--color-shadcn-light-destructive);
+    --success: var(--color-green-700);
+    --warning: var(--color-amber-700);
     --border: var(--color-shadcn-light-border);
     --input: var(--color-shadcn-light-border);
     --ring: var(--color-shadcn-light-ring);
@@ -235,6 +241,8 @@
     --accent: var(--color-shadcn-dark-secondary);
     --accent-foreground: var(--color-shadcn-dark-foreground);
     --destructive: var(--color-shadcn-dark-destructive);
+    --success: var(--color-green-400);
+    --warning: var(--color-amber-400);
     --border: var(--color-shadcn-dark-border);
     --input: var(--color-shadcn-dark-input);
     --ring: var(--color-shadcn-dark-ring);
@@ -269,12 +277,12 @@
         -apple-system, "Segoe UI", sans-serif;
     --text-widget: 16px;
     /* Internal */
-    --color-status-live: var(--color-green-700);
-    --color-status-live-foreground: var(--color-white);
-    --color-status-draft: var(--color-amber-700);
-    --color-status-draft-foreground: var(--color-white);
-    --color-status-modified: var(--color-amber-700);
-    --color-status-modified-foreground: var(--color-white);
+    --color-status-live: var(--success);
+    --color-status-live-foreground: var(--background);
+    --color-status-draft: var(--warning);
+    --color-status-draft-foreground: var(--background);
+    --color-status-modified: var(--warning);
+    --color-status-modified-foreground: var(--background);
 }
 
 :host {
@@ -288,12 +296,12 @@
         "Geist Variable", "Geist", "Geist Sans", ui-sans-serif, system-ui,
         -apple-system, "Segoe UI", sans-serif;
     --text-widget: 16px;
-    --color-status-live: var(--color-green-700);
-    --color-status-live-foreground: var(--color-white);
-    --color-status-draft: var(--color-amber-700);
-    --color-status-draft-foreground: var(--color-white);
-    --color-status-modified: var(--color-amber-700);
-    --color-status-modified-foreground: var(--color-white);
+    --color-status-live: var(--success);
+    --color-status-live-foreground: var(--background);
+    --color-status-draft: var(--warning);
+    --color-status-draft-foreground: var(--background);
+    --color-status-modified: var(--warning);
+    --color-status-modified-foreground: var(--background);
 }
 
 @layer base {

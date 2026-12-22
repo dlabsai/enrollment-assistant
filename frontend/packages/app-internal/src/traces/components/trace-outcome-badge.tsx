@@ -49,16 +49,19 @@ export const TraceOutcomeIndicator = ({
             className={cn(
                 "flex size-4 shrink-0 items-center justify-center",
                 outcome === "error"
-                    ? "text-amber-700 dark:text-amber-400"
+                    ? "text-warning"
                     : outcome === "fail"
                       ? "text-destructive"
-                      : "text-emerald-700 dark:text-emerald-400",
+                      : "text-success",
                 className,
             )}
             role="img"
             title={label}
         >
-            <Icon aria-hidden className="size-3.5" />
+            <Icon
+                aria-hidden
+                className="size-3.5"
+            />
         </span>
     );
 };
@@ -75,11 +78,8 @@ export const TraceOutcomeBadge = ({
     if (outcome === "error") {
         return (
             <Badge
-                className={cn(
-                    "border-amber-600/20 bg-amber-500/10 text-amber-700 dark:text-amber-400",
-                    className,
-                )}
-                variant="outline"
+                className={className}
+                variant="warning"
             >
                 <TriangleAlert data-icon="inline-start" />
                 Error
@@ -89,7 +89,10 @@ export const TraceOutcomeBadge = ({
 
     if (outcome === "fail") {
         return (
-            <Badge className={className} variant="destructive">
+            <Badge
+                className={className}
+                variant="destructive"
+            >
                 <CircleX data-icon="inline-start" />
                 {getTraceOutcomeLabel(outcome, failedResultCount)}
             </Badge>
@@ -98,11 +101,8 @@ export const TraceOutcomeBadge = ({
 
     return (
         <Badge
-            className={cn(
-                "border-emerald-600/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
-                className,
-            )}
-            variant="outline"
+            className={className}
+            variant="success"
         >
             <CircleCheck data-icon="inline-start" />
             Passed

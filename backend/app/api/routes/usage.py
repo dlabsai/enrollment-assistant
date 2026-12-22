@@ -422,7 +422,9 @@ async def _ensure_trace_access(
                 return
             raise HTTPException(status_code=403, detail="Access denied")
 
-        if conversation.user_id == current_user.id or _is_admin_user(current_user):
+        # Chat-page sources show the caller's own turns; only the Traces page lists others'.
+        is_owner = conversation.user_id == current_user.id
+        if is_owner or (source == TraceAccessSource.PAGE and _is_admin_user(current_user)):
             return
 
         raise HTTPException(status_code=403, detail="Access denied")

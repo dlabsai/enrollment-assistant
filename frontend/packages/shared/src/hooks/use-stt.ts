@@ -40,12 +40,7 @@ export const useSTT = ({
     const [transcript, setTranscript] = useState("");
 
     const SpeechRecognition =
-        (window.SpeechRecognition as
-            | typeof window.SpeechRecognition
-            | undefined) ??
-        (window.webkitSpeechRecognition as
-            | typeof window.webkitSpeechRecognition
-            | undefined);
+        window.SpeechRecognition ?? window.webkitSpeechRecognition;
     const supported = SpeechRecognition !== undefined;
 
     const recognitionRef = useRef<SpeechRecognition | undefined>(undefined);

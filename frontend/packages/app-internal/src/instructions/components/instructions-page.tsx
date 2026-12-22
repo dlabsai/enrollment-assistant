@@ -59,7 +59,8 @@ const InstructionsWorkspace = (): JSX.Element => {
     const activeSectionId = useInstructionsStore(
         (state) => state.activeSectionId,
     );
-    const showTestChat = isChatPanelOpen && isAssistantSectionId(activeSectionId);
+    const showTestChat =
+        isChatPanelOpen && isAssistantSectionId(activeSectionId);
 
     return (
         <div className="bg-background text-foreground flex h-full flex-col">

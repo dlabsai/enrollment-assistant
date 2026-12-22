@@ -1,7 +1,7 @@
 import type {
-    ColumnDef,
+    ColumnVisibilityState,
     OnChangeFn,
-    VisibilityState,
+    RowData,
 } from "@tanstack/react-table";
 import { Button } from "@va/shared/components/ui/button";
 import {
@@ -14,13 +14,15 @@ import {
 import { ChevronDown } from "lucide-react";
 import type { JSX } from "react";
 
-interface DataTableColumnVisibilityProps<TData> {
-    columns: ColumnDef<TData>[];
-    columnVisibility: VisibilityState;
-    onColumnVisibilityChange: OnChangeFn<VisibilityState>;
+import type { DataTableColumnDef } from "./data-table";
+
+interface DataTableColumnVisibilityProps<TData extends RowData> {
+    columns: DataTableColumnDef<TData>[];
+    columnVisibility: ColumnVisibilityState;
+    onColumnVisibilityChange: OnChangeFn<ColumnVisibilityState>;
 }
 
-export const DataTableColumnVisibility = <TData,>({
+export const DataTableColumnVisibility = <TData extends RowData>({
     columns,
     columnVisibility,
     onColumnVisibilityChange,
@@ -34,7 +36,10 @@ export const DataTableColumnVisibility = <TData,>({
                 </Button>
             }
         />
-        <DropdownMenuContent align="end" className="w-48">
+        <DropdownMenuContent
+            align="end"
+            className="w-48"
+        >
             <DropdownMenuGroup>
                 {columns.map((column) => {
                     const { enableHiding, header, id } = column;

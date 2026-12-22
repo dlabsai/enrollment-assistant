@@ -125,7 +125,7 @@ export const renderGenerationTimeFooter = (
                     }
                 />
                 <TooltipContent side="top">
-                    <div className="space-y-1 text-xs">
+                    <div className="flex flex-col gap-1 text-xs">
                         {tooltipLines.map((line) => (
                             <div key={line.id}>{line.text}</div>
                         ))}

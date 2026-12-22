@@ -23,9 +23,7 @@ export const TraceCollapseAllButton = ({
     return (
         <Button
             aria-label={
-                hasCollapsedSpans
-                    ? "Expand all spans"
-                    : "Collapse all spans"
+                hasCollapsedSpans ? "Expand all spans" : "Collapse all spans"
             }
             disabled={expandableSpanIds.size === 0}
             onClick={() => {

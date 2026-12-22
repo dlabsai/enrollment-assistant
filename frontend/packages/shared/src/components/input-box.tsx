@@ -28,6 +28,7 @@ interface InputBoxProps {
     showSTTButton?: boolean;
     value?: string;
     onValueChange?: (value: string) => void;
+    focusRequest?: number;
 
     accessory?: ReactNode;
     actionsAccessory?: ReactNode;
@@ -44,6 +45,7 @@ export const InputBox = ({
     showSTTButton = true,
     value,
     onValueChange,
+    focusRequest,
     accessory,
     actionsAccessory,
     variant = "default",
@@ -60,6 +62,7 @@ export const InputBox = ({
     };
 
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+    const handledFocusRequestRef = useRef<number | undefined>(undefined);
 
     const handleSend = (): void => {
         if (inputValue.trim() && !disabled && !isLoading) {
@@ -79,6 +82,18 @@ export const InputBox = ({
 
     const wrapperClassName =
         "border-input dark:bg-input/30 bg-transparent rounded-[24px] border shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-ring/20 focus-within:ring-[1px] aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive flex flex-col gap-2 pt-2 pb-2 pl-4 pr-2";
+
+    useEffect(() => {
+        if (
+            focusRequest === undefined ||
+            disabled ||
+            handledFocusRequestRef.current === focusRequest
+        ) {
+            return;
+        }
+        handledFocusRequestRef.current = focusRequest;
+        textareaRef.current?.focus();
+    }, [disabled, focusRequest]);
 
     useEffect(() => {
         const element = textareaRef.current;

@@ -15,8 +15,9 @@ import {
     ClockIcon,
     WrenchIcon,
     XCircleIcon,
+    type LucideIcon,
 } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import type { ComponentProps, JSX, ReactNode } from "react";
 import { isValidElement } from "react";
 
 import { CodeBlock } from "./code-block";
@@ -47,35 +48,72 @@ export type ToolHeaderProps = {
       }
 );
 
-const statusLabels: Record<ToolPart["state"], string> = {
-    "approval-requested": "Awaiting Approval",
-    "approval-responded": "Responded",
-    "input-available": "Running",
-    "input-streaming": "Pending",
-    "output-available": "Completed",
-    "output-denied": "Denied",
-    "output-error": "Error",
+interface ToolStatusPresentation {
+    icon: LucideIcon;
+    iconClassName?: string;
+    label: string;
+    variant: "destructive" | "secondary" | "success" | "warning";
+}
+
+const statusPresentation: Record<ToolPart["state"], ToolStatusPresentation> = {
+    "approval-requested": {
+        icon: ClockIcon,
+        label: "Awaiting Approval",
+        variant: "warning",
+    },
+    "approval-responded": {
+        icon: CheckCircleIcon,
+        label: "Responded",
+        variant: "secondary",
+    },
+    "input-available": {
+        icon: ClockIcon,
+        iconClassName: "animate-pulse",
+        label: "Running",
+        variant: "secondary",
+    },
+    "input-streaming": {
+        icon: CircleIcon,
+        label: "Pending",
+        variant: "secondary",
+    },
+    "output-available": {
+        icon: CheckCircleIcon,
+        label: "Completed",
+        variant: "success",
+    },
+    "output-denied": {
+        icon: XCircleIcon,
+        label: "Denied",
+        variant: "warning",
+    },
+    "output-error": {
+        icon: XCircleIcon,
+        label: "Error",
+        variant: "destructive",
+    },
 };
 
-const statusIcons: Record<ToolPart["state"], ReactNode> = {
-    "approval-requested": <ClockIcon className="size-4 text-yellow-600" />,
-    "approval-responded": <CheckCircleIcon className="size-4 text-blue-600" />,
-    "input-available": <ClockIcon className="size-4 animate-pulse" />,
-    "input-streaming": <CircleIcon className="size-4" />,
-    "output-available": <CheckCircleIcon className="size-4 text-green-600" />,
-    "output-denied": <XCircleIcon className="size-4 text-orange-600" />,
-    "output-error": <XCircleIcon className="size-4 text-red-600" />,
+export const getStatusBadge = (status: ToolPart["state"]): JSX.Element => {
+    const {
+        icon: Icon,
+        iconClassName,
+        label,
+        variant,
+    } = statusPresentation[status];
+    return (
+        <Badge
+            className="rounded-full"
+            variant={variant}
+        >
+            <Icon
+                className={iconClassName}
+                data-icon="inline-start"
+            />
+            {label}
+        </Badge>
+    );
 };
-
-export const getStatusBadge = (status: ToolPart["state"]) => (
-    <Badge
-        className="gap-1.5 rounded-full text-xs"
-        variant="secondary"
-    >
-        {statusIcons[status]}
-        {statusLabels[status]}
-    </Badge>
-);
 
 export const ToolHeader = ({
     className,
@@ -113,7 +151,7 @@ export type ToolContentProps = ComponentProps<typeof CollapsibleContent>;
 export const ToolContent = ({ className, ...props }: ToolContentProps) => (
     <CollapsibleContent
         className={cn(
-            "data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 text-popover-foreground data-[state=closed]:animate-out data-[state=open]:animate-in space-y-4 p-4 outline-none",
+            "data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 text-popover-foreground data-[state=closed]:animate-out data-[state=open]:animate-in flex flex-col gap-4 p-4 outline-none",
             className,
         )}
         {...props}
@@ -126,7 +164,7 @@ export type ToolInputProps = ComponentProps<"div"> & {
 
 export const ToolInput = ({ className, input, ...props }: ToolInputProps) => (
     <div
-        className={cn("space-y-2 overflow-hidden", className)}
+        className={cn("flex flex-col gap-2 overflow-hidden", className)}
         {...props}
     >
         <h4 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
@@ -176,7 +214,7 @@ export const ToolOutput = ({
 
     return (
         <div
-            className={cn("space-y-2", className)}
+            className={cn("flex flex-col gap-2", className)}
             {...props}
         >
             <h4 className="text-muted-foreground text-xs font-medium tracking-wide uppercase">

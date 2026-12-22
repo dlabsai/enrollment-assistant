@@ -22,7 +22,10 @@ export const buildOwnerGroupFilterOptions = (
 ): ChatUserOption[] => {
     const options: ChatUserOption[] = [];
 
-    if (hasPermission(user, "chats_view_users") && hasPermission(user, "chats_view_admins")) {
+    if (
+        hasPermission(user, "chats_view_users") &&
+        hasPermission(user, "chats_view_admins")
+    ) {
         options.push(USER_OWNER_GROUP_OPTIONS.staff);
     }
 
@@ -33,9 +36,8 @@ export const buildOwnerGroupFilterOptions = (
     return options;
 };
 
-export const getUserOptionPrimaryLabel = (
-    userOption: ChatUserOption,
-): string => userOption.name ?? userOption.email;
+export const getUserOptionPrimaryLabel = (userOption: ChatUserOption): string =>
+    userOption.name ?? userOption.email;
 
 export const getUserOptionSecondaryLabel = (
     userOption: ChatUserOption,

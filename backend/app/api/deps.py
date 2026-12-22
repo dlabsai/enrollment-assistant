@@ -105,7 +105,9 @@ def enforce_trusted_cookie_auth_request(request: Request, *, cookie_names: tuple
             detail="Cookie-authenticated unsafe requests require a trusted Origin or Referer",
         )
 
-    if request_origin not in _get_trusted_origins(request):
+    if request_origin not in _get_trusted_origins(
+        request
+    ) and not settings.matches_cors_origin_regex(request_origin):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Untrusted Origin for cookie-authenticated request",

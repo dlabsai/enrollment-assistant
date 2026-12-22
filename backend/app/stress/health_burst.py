@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
 
-import httpx
+import httpx2
 
 _DEFAULT_CONCURRENCY = (1, 25, 50, 100, 250)
 _DEFAULT_PATH = "/api/utils/health-check/"
@@ -321,7 +321,7 @@ def _elapsed_ms(started_ns: int, ended_ns: int) -> float:
 
 
 async def _request_after_gate(
-    client: httpx.AsyncClient, target_url: str, ready: asyncio.Event, start: asyncio.Event
+    client: httpx2.AsyncClient, target_url: str, ready: asyncio.Event, start: asyncio.Event
 ) -> RequestResult:
     ready.set()
     await start.wait()
@@ -351,7 +351,7 @@ async def _request_after_gate(
                 error="health response body was not JSON true",
             )
         return RequestResult(elapsed_ms=elapsed_ms, status_code=_OK_STATUS, error=None)
-    except httpx.HTTPError as exc:
+    except httpx2.HTTPError as exc:
         ended_ns = time.perf_counter_ns()
         return RequestResult(
             elapsed_ms=_elapsed_ms(started_ns, ended_ns),
@@ -362,7 +362,7 @@ async def _request_after_gate(
 
 async def _run_burst(
     *,
-    client: httpx.AsyncClient,
+    client: httpx2.AsyncClient,
     target_url: str,
     concurrency: int,
     index: int,
@@ -403,7 +403,7 @@ async def _run_burst(
 
 
 async def _warm_up(
-    *, client: httpx.AsyncClient, target_url: str, concurrency: int, rounds: int
+    *, client: httpx2.AsyncClient, target_url: str, concurrency: int, rounds: int
 ) -> None:
     sampler = ProcessSampler((), 1)
     for index in range(1, rounds + 1):
@@ -420,17 +420,19 @@ async def _warm_up(
 
 
 async def run_health_burst(
-    config: RunConfig, *, transport: httpx.AsyncBaseTransport | None = None
+    config: RunConfig, *, transport: httpx2.AsyncBaseTransport | None = None
 ) -> tuple[RoundResult, ...]:
     sampler = ProcessSampler(config.process_matches, config.process_sample_interval_seconds)
     sampler.start()
-    limits = httpx.Limits(
+    limits = httpx2.Limits(
         max_connections=max(config.concurrency), max_keepalive_connections=max(config.concurrency)
     )
-    timeout = httpx.Timeout(config.request_timeout_seconds)
+    timeout = httpx2.Timeout(config.request_timeout_seconds)
     results: list[RoundResult] = []
     try:
-        async with httpx.AsyncClient(limits=limits, timeout=timeout, transport=transport) as client:
+        async with httpx2.AsyncClient(
+            limits=limits, timeout=timeout, transport=transport
+        ) as client:
             for concurrency in config.concurrency:
                 await _warm_up(
                     client=client,

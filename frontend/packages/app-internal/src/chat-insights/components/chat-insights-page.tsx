@@ -1,4 +1,8 @@
-import { Alert, AlertDescription, AlertTitle } from "@va/shared/components/ui/alert";
+import {
+    Alert,
+    AlertDescription,
+    AlertTitle,
+} from "@va/shared/components/ui/alert";
 import { Badge } from "@va/shared/components/ui/badge";
 import { Button } from "@va/shared/components/ui/button";
 import { Spinner } from "@va/shared/components/ui/spinner";
@@ -8,9 +12,9 @@ import {
     TabsList,
     TabsTrigger,
 } from "@va/shared/components/ui/tabs";
+import { toast } from "@va/shared/components/ui/toast";
 import { CircleAlert, Filter, Play, RefreshCw } from "lucide-react";
-import { type JSX, useState } from "react";
-import { toast } from "sonner";
+import { type JSX, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "../../auth/contexts/auth-context";
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
@@ -21,6 +25,7 @@ import { LoadingState, PageError } from "../../components/page-state";
 import { TimeRangeFilter } from "../../components/time-range-filter";
 import { formatTableTimestamp } from "../../lib/date-format";
 import { usePersistedTimeRange } from "../../lib/hooks/use-persisted-time-range";
+import type { CustomTimeRange, TimeRangeValue } from "../../lib/time-range";
 import { useChatInsightsData } from "../hooks/use-chat-insights-data";
 import { runChatInsightAnalysis } from "../lib/api";
 import { CategoriesPanel } from "./categories-panel";
@@ -71,122 +76,115 @@ const statusVariant = (
     return activeStatuses.has(value) ? "default" : "outline";
 };
 
-export const ChatInsightsPage = (): JSX.Element => {
-    const { user } = useAuth();
+type ChatInsightsData = NonNullable<
+    ReturnType<typeof useChatInsightsData>["data"]
+>;
+
+const useStartAnalysis = (
+    refresh: () => void,
+): { startingRun: boolean; startRun: () => Promise<void> } => {
     const api = useAuthenticatedApi();
-    const {
-        timeRange,
-        customRange,
-        setTimeRange,
-        setCustomRange,
-        resetTimeRange,
-    } = usePersistedTimeRange(chatInsightsFilterStorageKey, "90d");
     const [startingRun, setStartingRun] = useState(false);
-    const { data, loading, hasLoaded, error, refresh } = useChatInsightsData(
-        timeRange,
-        customRange,
-    );
-    const latestRun = data?.summary.latest_run;
-    const runActive = activeStatuses.has(latestRun?.status ?? "");
-    const canRun = hasPermission(user, "run_chat_insights");
-    const canManage = hasPermission(
-        user,
-        "manage_chat_insight_categories",
-    );
 
     const startRun = async (): Promise<void> => {
         setStartingRun(true);
         try {
             const run = await runChatInsightAnalysis(api);
-            toast.success(
-                run.created
+            toast.add({
+                title: run.created
                     ? "Analysis queued"
                     : "An analysis run is already active",
-            );
+                type: "success",
+            });
             refresh();
         } catch (runError) {
-            toast.error(
-                runError instanceof Error && runError.message !== ""
-                    ? runError.message
-                    : "Failed to start analysis",
-            );
+            toast.add({
+                priority: "high",
+                title:
+                    runError instanceof Error && runError.message !== ""
+                        ? runError.message
+                        : "Failed to start analysis",
+                type: "error",
+            });
         } finally {
             setStartingRun(false);
         }
     };
 
-    if (loading && !hasLoaded) {
-        return <LoadingState />;
+    return { startingRun, startRun };
+};
+
+const RunAnalysisButton = ({
+    data,
+    refresh,
+}: {
+    data: ChatInsightsData;
+    refresh: () => void;
+}): JSX.Element | undefined => {
+    const { user } = useAuth();
+    const { startingRun, startRun } = useStartAnalysis(refresh);
+    const runActive = activeStatuses.has(data.summary.latest_run?.status ?? "");
+
+    if (!hasPermission(user, "run_chat_insights")) {
+        return undefined;
     }
-    if (error !== undefined || data === undefined) {
-        return (
-            <PageError
-                message={error ?? "Failed to load chat topics and sources."}
-                onRetry={refresh}
-            />
-        );
-    }
+    return (
+        <Button
+            disabled={runActive || startingRun}
+            onClick={() => {
+                void startRun();
+            }}
+        >
+            {startingRun || runActive ? (
+                <Spinner data-icon="inline-start" />
+            ) : (
+                <Play data-icon="inline-start" />
+            )}
+            {runActive ? "Analysis running" : "Run analysis"}
+        </Button>
+    );
+};
+
+const ChatInsightsStatus = ({
+    data,
+}: {
+    data: ChatInsightsData;
+}): JSX.Element => {
+    const latestRun = data.summary.latest_run;
 
     return (
-        <PageShell variant="dashboard">
-            <PageHeader
-                title="Chat Topics & Sources"
-                titleAddon={
-                    <>
-                        <ChatInsightsHelp />
-                        {latestRun !== undefined && latestRun !== null && (
-                            <Badge variant={statusVariant(latestRun.status)}>
-                                {statusLabel(latestRun.status)}
-                            </Badge>
-                        )}
-                    </>
-                }
-            >
-                <span className="text-muted-foreground text-xs tabular-nums">
-                    {data.summary.data_through === null
-                        ? "No published analysis"
-                        : `Data through ${formatTableTimestamp(data.summary.data_through)}`}
-                </span>
-                <PageHeaderGroup>
-                    <TimeRangeFilter
-                        customRange={customRange}
-                        onChange={setTimeRange}
-                        onCustomRangeChange={setCustomRange}
-                        value={timeRange}
-                    />
-                </PageHeaderGroup>
-                <Button
-                    onClick={resetTimeRange}
-                    variant="outline"
-                >
-                    <Filter data-icon="inline-start" />
-                    Clear
-                </Button>
-                <Button
-                    disabled={loading}
-                    onClick={refresh}
-                    variant="outline"
-                >
-                    <RefreshCw data-icon="inline-start" />
-                    Refresh
-                </Button>
-                {canRun && (
-                    <Button
-                        disabled={runActive || startingRun}
-                        onClick={() => {
-                            void startRun();
-                        }}
-                    >
-                        {startingRun || runActive ? (
-                            <Spinner data-icon="inline-start" />
-                        ) : (
-                            <Play data-icon="inline-start" />
-                        )}
-                        {runActive ? "Analysis running" : "Run analysis"}
-                    </Button>
-                )}
-            </PageHeader>
+        <>
+            <ChatInsightsHelp />
+            {latestRun !== undefined && latestRun !== null && (
+                <Badge variant={statusVariant(latestRun.status)}>
+                    {statusLabel(latestRun.status)}
+                </Badge>
+            )}
+        </>
+    );
+};
 
+const DataThrough = ({ data }: { data: ChatInsightsData }): JSX.Element => (
+    <span className="text-muted-foreground text-xs tabular-nums">
+        {data.summary.data_through === null
+            ? "No published analysis"
+            : `Data through ${formatTableTimestamp(data.summary.data_through)}`}
+    </span>
+);
+
+const ChatInsightsBody = ({
+    data,
+    refresh,
+}: {
+    data: ChatInsightsData;
+    refresh: () => void;
+}): JSX.Element => {
+    const { user } = useAuth();
+    const latestRun = data.summary.latest_run;
+    const canManage = hasPermission(user, "manage_chat_insight_categories");
+
+    return (
+        <>
             {(latestRun?.status === "failed" ||
                 latestRun?.status === "completed_with_errors" ||
                 latestRun?.status === "completed_with_warnings") && (
@@ -232,20 +230,29 @@ export const ChatInsightsPage = (): JSX.Element => {
                             Topic definitions
                         </TabsTrigger>
                     </TabsList>
-                    <TabsContent className="mt-4" value="topics">
+                    <TabsContent
+                        className="mt-4"
+                        value="topics"
+                    >
                         <TopicsPanel
                             pairs={data.summary.topic_pairs}
                             requestTypes={data.summary.request_types}
                             topics={data.summary.topics}
                         />
                     </TabsContent>
-                    <TabsContent className="mt-4" value="sources">
+                    <TabsContent
+                        className="mt-4"
+                        value="sources"
+                    >
                         <SourcesPanel
                             documents={data.summary.top_documents}
                             sources={data.summary.sources}
                         />
                     </TabsContent>
-                    <TabsContent className="mt-4" value="trends">
+                    <TabsContent
+                        className="mt-4"
+                        value="trends"
+                    >
                         <TrendMatrix
                             documentRows={data.summary.document_trends}
                             granularity={data.summary.time_granularity}
@@ -253,7 +260,10 @@ export const ChatInsightsPage = (): JSX.Element => {
                             topicRows={data.summary.topic_trends}
                         />
                     </TabsContent>
-                    <TabsContent className="mt-4" value="categories">
+                    <TabsContent
+                        className="mt-4"
+                        value="categories"
+                    >
                         <CategoriesPanel
                             canManage={canManage}
                             categoryList={data.categories}
@@ -262,6 +272,131 @@ export const ChatInsightsPage = (): JSX.Element => {
                     </TabsContent>
                 </Tabs>
             </PageSection>
+        </>
+    );
+};
+
+// Topics below another dashboard: the host page owns the header and the shared time range.
+export const ChatInsightsSection = ({
+    customRange,
+    refreshToken,
+    timeRange,
+}: {
+    customRange: CustomTimeRange;
+    // Changing the token reloads the data, mirroring the host page's Refresh.
+    refreshToken: number;
+    timeRange: TimeRangeValue;
+}): JSX.Element => {
+    const { data, loading, hasLoaded, error, refresh } = useChatInsightsData(
+        timeRange,
+        customRange,
+    );
+    const seenRefreshTokenRef = useRef(refreshToken);
+    useEffect(() => {
+        if (seenRefreshTokenRef.current !== refreshToken) {
+            seenRefreshTokenRef.current = refreshToken;
+            refresh();
+        }
+    }, [refresh, refreshToken]);
+
+    if (loading && !hasLoaded) {
+        return <LoadingState className="border-t py-8" />;
+    }
+    if (error !== undefined || data === undefined) {
+        return (
+            <PageError
+                className="border-t py-8"
+                message={error ?? "Failed to load chat topics and sources."}
+                onRetry={refresh}
+            />
+        );
+    }
+
+    return (
+        <section className="flex flex-col gap-4 border-t pt-4">
+            <PageSection className="flex flex-wrap items-center gap-2">
+                <h3 className="text-lg font-semibold">Topics</h3>
+                <ChatInsightsStatus data={data} />
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                    <DataThrough data={data} />
+                    <RunAnalysisButton
+                        data={data}
+                        refresh={refresh}
+                    />
+                </div>
+            </PageSection>
+            <ChatInsightsBody
+                data={data}
+                refresh={refresh}
+            />
+        </section>
+    );
+};
+
+export const ChatInsightsPage = (): JSX.Element => {
+    const {
+        timeRange,
+        customRange,
+        setTimeRange,
+        setCustomRange,
+        resetTimeRange,
+    } = usePersistedTimeRange(chatInsightsFilterStorageKey, "90d");
+    const { data, loading, hasLoaded, error, refresh } = useChatInsightsData(
+        timeRange,
+        customRange,
+    );
+
+    if (loading && !hasLoaded) {
+        return <LoadingState />;
+    }
+    if (error !== undefined || data === undefined) {
+        return (
+            <PageError
+                message={error ?? "Failed to load chat topics and sources."}
+                onRetry={refresh}
+            />
+        );
+    }
+
+    return (
+        <PageShell variant="dashboard">
+            <PageHeader
+                title="Topics"
+                titleAddon={<ChatInsightsStatus data={data} />}
+            >
+                <DataThrough data={data} />
+                <PageHeaderGroup>
+                    <TimeRangeFilter
+                        customRange={customRange}
+                        onChange={setTimeRange}
+                        onCustomRangeChange={setCustomRange}
+                        value={timeRange}
+                    />
+                </PageHeaderGroup>
+                <Button
+                    onClick={resetTimeRange}
+                    variant="outline"
+                >
+                    <Filter data-icon="inline-start" />
+                    Clear
+                </Button>
+                <Button
+                    disabled={loading}
+                    onClick={refresh}
+                    variant="outline"
+                >
+                    <RefreshCw data-icon="inline-start" />
+                    Refresh
+                </Button>
+                <RunAnalysisButton
+                    data={data}
+                    refresh={refresh}
+                />
+            </PageHeader>
+            <ChatInsightsBody
+                data={data}
+                refresh={refresh}
+            />
         </PageShell>
     );
 };

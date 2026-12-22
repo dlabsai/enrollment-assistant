@@ -127,6 +127,59 @@ async def test_build_search_db_uses_stable_source_span_names(
 
 
 @pytest.mark.asyncio
+async def test_build_search_db_refreshes_chat_registries_before_cache_invalidation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+
+    class RecordingSession:
+        async def commit(self) -> None:
+            events.append("commit")
+
+    async def fake_refresh_guardrail_url_registries(session: RecordingSession) -> None:
+        assert isinstance(session, RecordingSession)
+        events.append("refresh_urls")
+
+    async def fake_refresh_sensitive_input_allowlist_registry(session: RecordingSession) -> None:
+        assert isinstance(session, RecordingSession)
+        events.append("refresh_sensitive_input")
+
+    def fake_clear_guardrail_url_registry_cache() -> None:
+        events.append("clear_urls")
+
+    def fake_clear_sensitive_input_allowlist_cache() -> None:
+        events.append("clear_sensitive_input")
+
+    monkeypatch.setattr(rag_build, "_get_document_sources", list)
+    monkeypatch.setattr(
+        rag_build, "refresh_guardrail_url_registries", fake_refresh_guardrail_url_registries
+    )
+    monkeypatch.setattr(
+        rag_build,
+        "refresh_sensitive_input_allowlist_registry",
+        fake_refresh_sensitive_input_allowlist_registry,
+    )
+    monkeypatch.setattr(
+        rag_build, "clear_guardrail_url_registry_cache", fake_clear_guardrail_url_registry_cache
+    )
+    monkeypatch.setattr(
+        rag_build,
+        "clear_sensitive_input_allowlist_cache",
+        fake_clear_sensitive_input_allowlist_cache,
+    )
+
+    await rag_build.build_search_db(MagicMock(), cast(Any, RecordingSession()), dry_run=False)
+
+    assert events == [
+        "refresh_urls",
+        "refresh_sensitive_input",
+        "commit",
+        "clear_urls",
+        "clear_sensitive_input",
+    ]
+
+
+@pytest.mark.asyncio
 async def test_document_change_spans_use_stable_names_and_counts(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -341,12 +394,20 @@ async def test_incremental_build_deletes_obsolete_docs_before_updates_and_insert
     async def fake_refresh_guardrail_url_registries(*_: object, **__: object) -> None:
         return None
 
+    async def fake_refresh_sensitive_input_allowlist_registry(*_: object, **__: object) -> None:
+        return None
+
     monkeypatch.setattr(rag_build, "_load_existing_documents", fake_load_existing_documents)
     monkeypatch.setattr(rag_build, "_process_deleted_documents", fake_process_deleted_documents)
     monkeypatch.setattr(rag_build, "_process_changed_documents", fake_process_changed_documents)
     monkeypatch.setattr(rag_build, "_process_new_documents", fake_process_new_documents)
     monkeypatch.setattr(
         rag_build, "refresh_guardrail_url_registries", fake_refresh_guardrail_url_registries
+    )
+    monkeypatch.setattr(
+        rag_build,
+        "refresh_sensitive_input_allowlist_registry",
+        fake_refresh_sensitive_input_allowlist_registry,
     )
 
     await rag_build.build_search_db(MagicMock(), cast(Any, DummySession()))

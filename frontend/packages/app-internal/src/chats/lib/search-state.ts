@@ -19,7 +19,7 @@ const parseNonnegativeInteger = (value: unknown): number | undefined => {
             : typeof value === "string" && value.trim() !== ""
               ? Number(value)
               : Number.NaN;
-    return Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined;
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : undefined;
 };
 
 export const validateChatsSearch = (

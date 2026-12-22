@@ -1,5 +1,5 @@
+import { toast } from "@va/shared/components/ui/toast";
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
 
 import type { ChatDetailResponse } from "../../chat/types";
 import { formatChatTranscript } from "../lib/transcript";
@@ -35,8 +35,12 @@ export const useCopyChatTranscript = (
 
         try {
             await navigator.clipboard.writeText(formatChatTranscript(detail));
-            toast.success("Copied transcript");
+            toast.add({ title: "Copied transcript", type: "success" });
         } catch {
-            toast.error("Failed to copy transcript");
+            toast.add({
+                priority: "high",
+                title: "Failed to copy transcript",
+                type: "error",
+            });
         }
     }, [detail]);

@@ -12,11 +12,13 @@ import {
 import {
     Select,
     SelectContent,
+    SelectGroup,
     SelectItem,
     SelectTrigger,
     SelectValue,
 } from "@va/shared/components/ui/select";
 import { Textarea } from "@va/shared/components/ui/textarea";
+import { toast } from "@va/shared/components/ui/toast";
 import {
     Tooltip,
     TooltipContent,
@@ -39,7 +41,6 @@ import {
     useRef,
     useState,
 } from "react";
-import { toast } from "sonner";
 
 import { useAuth } from "../../auth/contexts/auth-context";
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
@@ -60,6 +61,7 @@ import {
 import {
     selectCurrentChat,
     selectCurrentDraft,
+    selectCurrentSensitiveInputReview,
     selectIsCurrentLoading,
 } from "../lib/store";
 import type { DraftPromptTemplate, Message, ModelOverrides } from "../types";
@@ -75,6 +77,7 @@ import { useMessageSourcePanelState } from "./message-source-state";
 import { MessageSourceButtons, MessageSourcePanels } from "./message-source-ui";
 import { renderMessageTimestampFooter } from "./message-timestamp-footer";
 import { renderResponseCostFooter } from "./response-cost-footer";
+import { SensitiveInputNotice } from "./sensitive-input-notice";
 
 const convertToChatMessages = (messages: Message[]): ChatMessage[] =>
     messages.map((message) => ({
@@ -174,9 +177,13 @@ const getReasoningEffortLabel = (effort: ReasoningEffort): string => {
 const copyMessageToClipboard = async (content: string): Promise<void> => {
     try {
         await navigator.clipboard.writeText(content);
-        toast.success("Copied message");
+        toast.add({ title: "Copied message", type: "success" });
     } catch {
-        toast.error("Failed to copy message");
+        toast.add({
+            priority: "high",
+            title: "Failed to copy message",
+            type: "error",
+        });
     }
 };
 
@@ -189,9 +196,13 @@ const copyResponseLinkToClipboard = async (
         await navigator.clipboard.writeText(
             buildResponseLink(conversationId, messageId, target),
         );
-        toast.success("Copied response link");
+        toast.add({ title: "Copied response link", type: "success" });
     } catch {
-        toast.error("Failed to copy response link");
+        toast.add({
+            priority: "high",
+            title: "Failed to copy response link",
+            type: "error",
+        });
     }
 };
 
@@ -356,6 +367,9 @@ export const ChatArea = ({
     const currentChat = useChatStore(selectCurrentChat);
     const isLoading = useChatStore(selectIsCurrentLoading);
     const draft = useChatStore(selectCurrentDraft);
+    const sensitiveInputReview = useChatStore(
+        selectCurrentSensitiveInputReview,
+    );
     const conversationTreeResult = useChatStore((state) =>
         currentChatId === undefined
             ? undefined
@@ -462,6 +476,18 @@ export const ChatArea = ({
     const [tracePanelOpen, setTracePanelOpen] = useState(false);
     const [traceMessageId, setTraceMessageId] = useState<string | undefined>();
     const sourcePanelState = useMessageSourcePanelState();
+    const [composerFocusRequest, setComposerFocusRequest] = useState<
+        number | undefined
+    >();
+    // Return focus to the restored redacted draft whenever a new review appears.
+    const [focusedSensitiveInputReview, setFocusedSensitiveInputReview] =
+        useState(sensitiveInputReview);
+    if (sensitiveInputReview !== focusedSensitiveInputReview) {
+        setFocusedSensitiveInputReview(sensitiveInputReview);
+        if (sensitiveInputReview !== undefined) {
+            setComposerFocusRequest((request) => (request ?? 0) + 1);
+        }
+    }
 
     const effectiveModelTarget: ModelTarget = isInvestigationModelSelection
         ? "chatbot"
@@ -617,12 +643,17 @@ export const ChatArea = ({
         loadConversationTree,
         retryGroundingSources,
         retryMessage,
+        dismissSensitiveInputReview,
+        sendDraftMessage,
         sendMessage,
         setDraft,
         setActiveBranch,
     } = useChatActions();
 
     const modelOverrides = useMemo((): ModelOverrides | undefined => {
+        if (!enableChatModelSelector) {
+            return undefined;
+        }
         const overrides: ModelOverrides = {};
         if (chatbotModel !== "") {
             overrides.chatbotModel = chatbotModel;
@@ -647,6 +678,7 @@ export const ChatArea = ({
     }, [
         chatbotModel,
         chatbotReasoningEffort,
+        enableChatModelSelector,
         guardrailModel,
         guardrailReasoningEffort,
         isInvestigationModelSelection,
@@ -656,12 +688,14 @@ export const ChatArea = ({
         parentMessageId?: string | null;
         isRegeneration?: boolean;
         trimToMessageId?: string | null;
-    }): {
-        parentMessageId?: string | null;
-        isRegeneration?: boolean;
-        trimToMessageId?: string | null;
-        draftPromptTemplates?: DraftPromptTemplate[];
-    } | undefined => {
+    }):
+        | {
+              parentMessageId?: string | null;
+              isRegeneration?: boolean;
+              trimToMessageId?: string | null;
+              draftPromptTemplates?: DraftPromptTemplate[];
+          }
+        | undefined => {
         const draftPromptTemplates = getDraftPromptTemplates?.();
         if (draftPromptTemplates === undefined) {
             return options;
@@ -674,12 +708,16 @@ export const ChatArea = ({
 
     const handleSendMessage = (content: string): void => {
         setBranchFocus(undefined);
-        void sendMessage(content, modelOverrides, getSendOptions());
+        void sendDraftMessage(content, modelOverrides, getSendOptions());
     };
 
     const handleRetryGroundingSources = (messageId: string): void => {
         void retryGroundingSources(messageId).catch(() => {
-            toast.error("Source check failed. Please try again.");
+            toast.add({
+                priority: "high",
+                title: "Source check failed. Please try again.",
+                type: "error",
+            });
         });
     };
 
@@ -704,7 +742,11 @@ export const ChatArea = ({
         }
         const trimmed = editValue.trim();
         if (trimmed === "") {
-            toast.error("Message cannot be empty");
+            toast.add({
+                priority: "high",
+                title: "Message cannot be empty",
+                type: "error",
+            });
             return;
         }
         const parentMessageId = editTargetMessage.parentId;
@@ -722,12 +764,20 @@ export const ChatArea = ({
 
     const handleRegenerateMessage = (message: Message): void => {
         if (message.parentId === undefined) {
-            toast.error("Missing parent message");
+            toast.add({
+                priority: "high",
+                title: "Missing parent message",
+                type: "error",
+            });
             return;
         }
         const parentMessage = messageById.get(message.parentId);
         if (!parentMessage) {
-            toast.error("Missing parent message");
+            toast.add({
+                priority: "high",
+                title: "Missing parent message",
+                type: "error",
+            });
             return;
         }
         setBranchFocus(undefined);
@@ -776,7 +826,11 @@ export const ChatArea = ({
             return true;
         } catch {
             if (isCurrentBranchContext()) {
-                toast.error("Failed to switch branch");
+                toast.add({
+                    priority: "high",
+                    title: "Failed to switch branch",
+                    type: "error",
+                });
             }
             return false;
         } finally {
@@ -816,7 +870,7 @@ export const ChatArea = ({
                         type="button"
                         variant="ghost"
                     >
-                        <ListTree className="size-4" />
+                        <ListTree />
                         <span className="sr-only">Trace</span>
                     </Button>
                 }
@@ -854,7 +908,7 @@ export const ChatArea = ({
                             type="button"
                             variant="ghost"
                         >
-                            <Link className="size-4" />
+                            <Link />
                             <span className="sr-only">Copy response link</span>
                         </Button>
                     }
@@ -874,7 +928,6 @@ export const ChatArea = ({
                 messageId={messageId}
             />
         ) : undefined;
-
 
     const favoriteModelsAvailable = useMemo(
         () => favoriteModels.filter((model) => availableModels.includes(model)),
@@ -912,7 +965,7 @@ export const ChatArea = ({
                 groups.set(provider, entries);
             }
         }
-        return [...groups.entries()].map(([provider, models]) => ({
+        return [...groups].map(([provider, models]) => ({
             provider,
             models: models.toSorted((left, right) => left.localeCompare(right)),
         }));
@@ -1083,7 +1136,11 @@ export const ChatArea = ({
     const handleSavePreset = (): void => {
         const trimmed = presetName.trim();
         if (trimmed === "") {
-            toast.error("Preset name is required");
+            toast.add({
+                priority: "high",
+                title: "Preset name is required",
+                type: "error",
+            });
             return;
         }
         const nextPreset = buildPresetFromCurrent(trimmed);
@@ -1094,12 +1151,11 @@ export const ChatArea = ({
             return [...withoutExisting, nextPreset];
         });
         setPresetName("");
-        toast.success(`Saved preset "${trimmed}"`);
+        toast.add({ title: `Saved preset "${trimmed}"`, type: "success" });
     };
 
     const openDeletePresetDialog = (name: string): void => {
-        const existing = modelPresets.find((preset) => preset.name === name);
-        if (!existing) {
+        if (!modelPresets.some((preset) => preset.name === name)) {
             return;
         }
         setDeletePresetName(name);
@@ -1116,7 +1172,7 @@ export const ChatArea = ({
         );
         setDeletePresetOpen(false);
         setDeletePresetName(undefined);
-        toast.success(`Deleted preset "${name}"`);
+        toast.add({ title: `Deleted preset "${name}"`, type: "success" });
     };
 
     const setModelForTarget = (value: string): void => {
@@ -1219,7 +1275,7 @@ export const ChatArea = ({
                                         type="button"
                                         variant="ghost"
                                     >
-                                        <SlidersHorizontal className="size-4" />
+                                        <SlidersHorizontal />
                                         {hasOverrides && (
                                             <span className="bg-primary absolute -top-0.5 -right-0.5 size-2 rounded-full" />
                                         )}
@@ -1283,19 +1339,27 @@ export const ChatArea = ({
                                     </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem
-                                        value={DEFAULT_REASONING_EFFORT_VALUE}
-                                    >
-                                        Default
-                                    </SelectItem>
-                                    {availableReasoningEfforts.map((effort) => (
+                                    <SelectGroup>
                                         <SelectItem
-                                            key={effort}
-                                            value={effort}
+                                            value={
+                                                DEFAULT_REASONING_EFFORT_VALUE
+                                            }
                                         >
-                                            {getReasoningEffortLabel(effort)}
+                                            Default
                                         </SelectItem>
-                                    ))}
+                                        {availableReasoningEfforts.map(
+                                            (effort) => (
+                                                <SelectItem
+                                                    key={effort}
+                                                    value={effort}
+                                                >
+                                                    {getReasoningEffortLabel(
+                                                        effort,
+                                                    )}
+                                                </SelectItem>
+                                            ),
+                                        )}
+                                    </SelectGroup>
                                 </SelectContent>
                             </Select>
                         </div>
@@ -1381,6 +1445,17 @@ export const ChatArea = ({
                 canSendMessages={canSendMessages}
                 composerActionsAccessory={composerActionsAccessory}
                 composerDisabled={branchNavigationLoading}
+                composerFocusRequest={composerFocusRequest}
+                composerNotice={
+                    sensitiveInputReview === undefined ? undefined : (
+                        <SensitiveInputNotice
+                            onDismiss={() => {
+                                dismissSensitiveInputReview(currentChatId);
+                            }}
+                            review={sensitiveInputReview}
+                        />
+                    )
+                }
                 composerValue={draft}
                 contentWidthMode="standard"
                 focusMessageId={branchFocusMessageId ?? focusMessageId}
@@ -1460,7 +1535,7 @@ export const ChatArea = ({
                                         type="button"
                                         variant="ghost"
                                     >
-                                        <Pencil className="size-3" />
+                                        <Pencil />
                                         <span className="sr-only">
                                             Edit message
                                         </span>
@@ -1511,7 +1586,7 @@ export const ChatArea = ({
                                             type="button"
                                             variant="ghost"
                                         >
-                                            <RefreshCw className="size-3" />
+                                            <RefreshCw />
                                             <span className="sr-only">
                                                 Regenerate response
                                             </span>
@@ -1534,7 +1609,7 @@ export const ChatArea = ({
                                 type="button"
                                 variant="outline"
                             >
-                                <RefreshCw />
+                                <RefreshCw data-icon="inline-start" />
                                 Retry
                             </Button>
                         ) : undefined;
@@ -1561,7 +1636,7 @@ export const ChatArea = ({
                                         type="button"
                                         variant="ghost"
                                     >
-                                        <Copy className="size-4" />
+                                        <Copy />
                                         <span className="sr-only">Copy</span>
                                     </Button>
                                 }

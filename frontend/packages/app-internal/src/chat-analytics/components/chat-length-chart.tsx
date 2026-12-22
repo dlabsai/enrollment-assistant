@@ -53,7 +53,7 @@ const formatStat = (value: number | null | undefined): string => {
     }
     return formatLocaleNumber(value, {
         minimumFractionDigits: 0,
-        maximumFractionDigits: value % 1 === 0 ? 0 : 1,
+        maximumFractionDigits: Number.isSafeInteger(value) ? 0 : 1,
     });
 };
 

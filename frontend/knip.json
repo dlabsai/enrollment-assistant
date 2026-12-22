@@ -3,7 +3,10 @@
     "ignoreDependencies": ["react-grab"],
     "workspaces": {
         "packages/app-public": {
-            "entry": ["src/components/loading-indicator.tsx", "src/types/dom.d.ts"],
+            "entry": [
+                "src/components/loading-indicator.tsx",
+                "src/types/dom.d.ts"
+            ],
             "project": ["src/**/*.{ts,tsx}"],
             "paths": {
                 "@va/shared/*": ["../shared/src/*"],
@@ -22,14 +25,11 @@
         },
         "packages/shared": {
             "entry": ["src/**/*.{ts,tsx}"],
-            "project": ["src/**/*.{ts,tsx}"],
+            "project": ["src/**/*.{ts,tsx,css}"],
             "paths": {
                 "@va/shared/*": ["src/*"]
             },
-            "ignore": [
-                "src/components/ui/**",
-                "src/components/ai-elements/**"
-            ],
+            "ignore": ["src/components/ui/**", "src/components/ai-elements/**"],
             "includeEntryExports": true
         }
     }

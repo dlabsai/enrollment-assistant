@@ -8,7 +8,7 @@ import {
     createRouter,
     RouterProvider,
 } from "@tanstack/react-router";
-import { act, createElement, type ComponentProps } from "react";
+import { act, type ComponentProps, createElement } from "react";
 import { createRoot } from "react-dom/client";
 import { test, vi } from "vitest";
 
@@ -157,7 +157,7 @@ test("Clear, Back and Forward restore the Chats request and visible filters", as
             /30d/,
         );
     } finally {
-        await act(() => root.unmount());
+        await act(async () => root.unmount());
         container.remove();
         history.destroy();
         localStorage.clear();

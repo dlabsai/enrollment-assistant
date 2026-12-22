@@ -272,6 +272,17 @@ class User(Base):
     )
 
 
+class UserUpdateRead(Base):
+    """An update from ``app/updates.json`` the user has read; ``created_at`` is the read time."""
+
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("user.id", ondelete="CASCADE"), nullable=False)
+    update_id: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    __table_args__ = (
+        Index("ix_user_update_read_user_update", "user_id", "update_id", unique=True),
+    )
+
+
 class RefreshToken(Base):
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("user.id", ondelete="CASCADE"), nullable=False, index=True
@@ -365,6 +376,12 @@ class ChatGenerationAttempt(Base):
     )
     request_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
     status: Mapped[str] = mapped_column(String(32), nullable=False)
+    active_agent_stage: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    active_agent_iteration: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    active_agent_started_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    activity_events: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB, nullable=True)
     user_message_id: Mapped[UUID | None] = mapped_column(
         ForeignKey("message.id", ondelete="SET NULL"), nullable=True, index=True
     )
@@ -652,6 +669,11 @@ class DocumentContentChunk(Base):
 class GuardrailUrlRegistry(Base):
     key: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
     urls: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
+
+
+class SensitiveInputAllowlistRegistry(Base):
+    key: Mapped[str] = mapped_column(String, nullable=False, unique=True, index=True)
+    fingerprints: Mapped[list[str]] = mapped_column(JSONB, nullable=False)
 
 
 class EvalRunJob(Base):

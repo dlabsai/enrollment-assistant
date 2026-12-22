@@ -63,7 +63,7 @@ def test_model_settings_omits_unset_max_tokens(model: str, max_tokens: int | Non
 def test_model_settings_passes_positive_max_tokens() -> None:
     pydantic_settings = ModelSettings(model="azure/gpt-5.5", max_tokens=4096).to_pydantic_settings()
 
-    assert pydantic_settings.get("max_tokens") == 4096
+    assert pydantic_settings == {"max_tokens": 4096}
 
 
 def test_model_settings_sends_service_tier_only_for_azure_models() -> None:
@@ -76,9 +76,9 @@ def test_model_settings_sends_service_tier_only_for_azure_models() -> None:
         model="openrouter/openai/gpt-5.5", azure_service_tier="priority"
     ).to_pydantic_settings()
 
-    assert azure.get("service_tier") == "priority"
-    assert azure_default.get("service_tier") == "default"
-    assert "service_tier" not in openrouter
+    assert azure == {"service_tier": "priority"}
+    assert azure_default == {"service_tier": "default"}
+    assert openrouter == {}
     assert azure_settings.to_dict()["azure_service_tier"] == "priority"
     assert (
         "azure_service_tier"
@@ -93,7 +93,7 @@ def test_model_settings_disables_reasoning_for_none_effort() -> None:
         model="azure/gpt-5.5", reasoning_effort="none"
     ).to_pydantic_settings()
 
-    assert pydantic_settings.get("thinking") is False
+    assert pydantic_settings == {"thinking": False}
 
 
 def test_model_settings_preserves_non_gpt5_temperature_and_max_tokens() -> None:
@@ -144,6 +144,7 @@ async def test_run_agent_records_requested_and_applied_service_tiers(
             model_name="gpt-5.5-2026-04-24",
             provider_name="azure",
             provider_response_id="resp-priority",
+            provider_details={"service_tier": "priority"},
         ),
         ModelResponse(
             parts=[TextPart("second")],
@@ -151,13 +152,14 @@ async def test_run_agent_records_requested_and_applied_service_tiers(
             model_name="gpt-5.5-2026-04-24",
             provider_name="azure",
             provider_response_id="resp-default",
+            provider_details={"service_tier": "default"},
         ),
         ModelResponse(
-            parts=[TextPart("streamed")],
+            parts=[TextPart("without tier metadata")],
             usage=RequestUsage(input_tokens=60, output_tokens=6),
             model_name="gpt-5.5-2026-04-24",
             provider_name="azure",
-            provider_response_id="resp-without-captured-tier",
+            provider_response_id="resp-without-tier",
         ),
     ]
     captured_pydantic_settings: list[object] = []
@@ -170,8 +172,8 @@ async def test_run_agent_records_requested_and_applied_service_tiers(
     def fake_capture(*, enabled: bool) -> Generator[list[ProviderResponseMetadata]]:
         assert enabled is True
         yield [
-            ProviderResponseMetadata("resp-priority", "priority", 1000.0),
-            ProviderResponseMetadata("resp-default", "default", 2000.0),
+            ProviderResponseMetadata("resp-priority", 1000.0),
+            ProviderResponseMetadata("resp-default", 2000.0),
         ]
 
     async def fake_agent_run(*_args: object, **kwargs: object) -> SimpleNamespace:

@@ -72,8 +72,11 @@ const SpanTimelineList = ({
     overviewBySpanId: OverviewBySpanId;
 }): JSX.Element => {
     const flattened = useMemo(() => buildSpanTree(spans), [spans]);
-    const { durationMs: traceDurationMs, end: traceEnd, start: traceStart } =
-        useMemo(() => getTraceTimeRange(spans), [spans]);
+    const {
+        durationMs: traceDurationMs,
+        end: traceEnd,
+        start: traceStart,
+    } = useMemo(() => getTraceTimeRange(spans), [spans]);
     const rows = useMemo<TraceTimelineRow[]>(
         () =>
             flattened.map(({ span, depth }) => {
@@ -101,8 +104,7 @@ const SpanTimelineList = ({
                     subtitle: [agentName, model]
                         .filter(
                             (item): item is string =>
-                                typeof item === "string" &&
-                                item.trim() !== "",
+                                typeof item === "string" && item.trim() !== "",
                         )
                         .join(" · "),
                     depth,
@@ -156,8 +158,7 @@ const SpanTreeList = ({
     const rowVirtualizer = useVirtualizer({
         count: visibleNodes.length,
         estimateSize: () => TREE_ROW_ESTIMATE_PX,
-        getItemKey: (index) =>
-            visibleNodes[index]?.node.span.span_id ?? index,
+        getItemKey: (index) => visibleNodes[index]?.node.span.span_id ?? index,
         getScrollElement: () => scrollRef.current,
         overscan: TREE_ROW_OVERSCAN,
         paddingEnd: 12,
@@ -200,8 +201,7 @@ const SpanTreeList = ({
                     );
                     const labelParts = [agentName, model].filter(
                         (item): item is string =>
-                            typeof item === "string" &&
-                            item.trim() !== "",
+                            typeof item === "string" && item.trim() !== "",
                     );
                     const hasChildren = children.length > 0;
                     const isExpanded = expandedSpanIds.has(span.span_id);
@@ -220,9 +220,7 @@ const SpanTreeList = ({
                         >
                             <div
                                 className={`hover:border-primary/50 hover:bg-primary/10 data-[selected=true]:border-primary data-[selected=true]:bg-primary/15 data-[selected=true]:ring-primary/30 flex w-full flex-col gap-2 rounded-none border border-transparent px-2 py-2 text-left transition-none data-[selected=true]:shadow-sm data-[selected=true]:ring-1 ${traceOutcomeRowClass(outcome)}`}
-                                data-selected={
-                                    selectedSpanId === span.span_id
-                                }
+                                data-selected={selectedSpanId === span.span_id}
                                 onClick={() => {
                                     onSelectSpan(span.span_id);
                                 }}

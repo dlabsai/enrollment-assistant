@@ -23,21 +23,16 @@ interface ConfirmDialogProps {
     onConfirm?: () => void | Promise<void>;
 }
 
-type ConfirmDialogContentProps = Omit<ConfirmDialogProps, "open"> & {
-    onPendingChange: (pending: boolean) => void;
-    pending: boolean;
-};
-
-const ConfirmDialogContent = ({
+export const ConfirmDialog = ({
+    open,
     onOpenChange,
-    onPendingChange,
-    pending,
     title = "Confirm",
     description,
     confirmLabel = "Confirm",
     cancelLabel = "Cancel",
     onConfirm,
-}: ConfirmDialogContentProps): JSX.Element => {
+}: ConfirmDialogProps): JSX.Element => {
+    const [pending, setPending] = useState(false);
     const pendingRef = useRef(false);
     const normalizedConfirmLabel = confirmLabel.trim().toLowerCase();
     const normalizedTitle = title.trim().toLowerCase();
@@ -46,78 +41,65 @@ const ConfirmDialogContent = ({
         normalizedConfirmLabel === "discard" ||
         normalizedTitle.includes("delete") ||
         normalizedTitle.includes("discard");
+    const finishConfirm = (): void => {
+        pendingRef.current = false;
+        setPending(false);
+        onOpenChange(false);
+    };
     const handleConfirm = async (): Promise<void> => {
         if (pendingRef.current) {
             return;
         }
         pendingRef.current = true;
-        onPendingChange(true);
+        setPending(true);
         try {
             await onConfirm?.();
         } catch (error) {
             logger.error(error);
         } finally {
-            onPendingChange(false);
-            onOpenChange(false);
+            finishConfirm();
         }
     };
 
     return (
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>{title}</AlertDialogTitle>
-                {description !== undefined && (
-                    <AlertDialogDescription>
-                        {description}
-                    </AlertDialogDescription>
-                )}
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel disabled={pending}>
-                    {cancelLabel}
-                </AlertDialogCancel>
-                <AlertDialogAction
-                    aria-busy={pending}
-                    className={
-                        isDestructiveConfirm
-                            ? buttonVariants({ variant: "destructive" })
-                            : undefined
-                    }
-                    disabled={pending}
-                    onClick={(): void => {
-                        void handleConfirm();
-                    }}
-                >
-                    {pending && <Spinner />}
-                    {confirmLabel}
-                </AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-    );
-};
-
-export const ConfirmDialog = ({
-    open,
-    onOpenChange,
-    ...contentProps
-}: ConfirmDialogProps): JSX.Element => {
-    const [pending, setPending] = useState(false);
-    return (
         <AlertDialog
             onOpenChange={(nextOpen) => {
-                if (!pending) {
+                if (!pendingRef.current) {
                     onOpenChange(nextOpen);
                 }
             }}
             open={open}
         >
-            <ConfirmDialogContent
-                key={open ? "open" : "closed"}
-                {...contentProps}
-                onOpenChange={onOpenChange}
-                onPendingChange={setPending}
-                pending={pending}
-            />
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>{title}</AlertDialogTitle>
+                    {description !== undefined && (
+                        <AlertDialogDescription>
+                            {description}
+                        </AlertDialogDescription>
+                    )}
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel disabled={pending}>
+                        {cancelLabel}
+                    </AlertDialogCancel>
+                    <AlertDialogAction
+                        aria-busy={pending}
+                        className={
+                            isDestructiveConfirm
+                                ? buttonVariants({ variant: "destructive" })
+                                : undefined
+                        }
+                        disabled={pending}
+                        onClick={(): void => {
+                            void handleConfirm();
+                        }}
+                    >
+                        {pending && <Spinner />}
+                        {confirmLabel}
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
         </AlertDialog>
     );
 };

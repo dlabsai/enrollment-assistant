@@ -69,7 +69,7 @@ export const ChatReviewSheetActions = ({
                             type="button"
                             variant="ghost"
                         >
-                            <Copy className="size-4" />
+                            <Copy />
                         </Button>
                     }
                 />
@@ -88,7 +88,7 @@ export const ChatReviewSheetActions = ({
                             type="button"
                             variant="ghost"
                         >
-                            <ExternalLink className="size-4" />
+                            <ExternalLink />
                         </Button>
                     }
                 />
@@ -107,7 +107,7 @@ export const ChatReviewSheetActions = ({
                                 size="icon-sm"
                                 variant="outline"
                             >
-                                <ChevronLeft className="size-4" />
+                                <ChevronLeft />
                             </Button>
                         }
                     />
@@ -123,7 +123,7 @@ export const ChatReviewSheetActions = ({
                                 size="icon-sm"
                                 variant="outline"
                             >
-                                <ChevronRight className="size-4" />
+                                <ChevronRight />
                             </Button>
                         }
                     />

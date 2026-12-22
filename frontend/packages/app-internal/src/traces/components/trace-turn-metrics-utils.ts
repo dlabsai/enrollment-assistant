@@ -19,7 +19,7 @@ export const formatNumeric = (value: number | undefined): string => {
     if (value === undefined) {
         return "-";
     }
-    if (Number.isInteger(value)) {
+    if (Number.isSafeInteger(value)) {
         return formatLocaleNumber(value);
     }
     return formatLocaleNumber(value, { maximumFractionDigits: 4 });

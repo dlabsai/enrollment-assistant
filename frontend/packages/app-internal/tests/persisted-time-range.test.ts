@@ -62,24 +62,21 @@ const mountProbe = async (): Promise<MountedProbe> => {
     const host = document.createElement("div");
     document.body.append(host);
     const root = createRoot(host);
-    await act(() => root.render(createElement(TimeRangeProbe)));
+    await act(async () => root.render(createElement(TimeRangeProbe)));
     return { host, root };
 };
 
 const unmountProbe = async ({ host, root }: MountedProbe): Promise<void> => {
-    await act(() => root.unmount());
+    await act(async () => root.unmount());
     host.remove();
 };
 
-const clickButton = async (
-    host: HTMLElement,
-    label: string,
-): Promise<void> => {
+const clickButton = async (host: HTMLElement, label: string): Promise<void> => {
     const button = [...host.querySelectorAll("button")].find(
         (candidate) => candidate.textContent === label,
     );
     assert.ok(button);
-    await act(() => button.click());
+    await act(async () => button.click());
 };
 
 beforeEach(() => {

@@ -59,12 +59,12 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-    await act(() => root.unmount());
+    await act(async () => root.unmount());
     container.remove();
 });
 
 const renderTrendMatrix = async (): Promise<void> => {
-    await act(() =>
+    await act(async () =>
         root.render(
             createElement(TrendMatrix, {
                 granularity: "day",
@@ -79,19 +79,22 @@ const renderTrendMatrix = async (): Promise<void> => {
 test("arrow keys move the trend grid focus and expose cell details", async () => {
     await renderTrendMatrix();
 
-    const cells = [...container.querySelectorAll<HTMLElement>("[role='gridcell']")];
+    const cells = [
+        ...container.querySelectorAll<HTMLElement>("[role='gridcell']"),
+    ];
     assert.equal(cells.length, 4);
     assert.equal(cells.filter((cell) => cell.tabIndex === 0).length, 1);
 
-    await act(() => cells[0]?.focus());
-    await act(() =>
+    await act(async () => cells[0]?.focus());
+    await act(async () =>
         cells[0]?.dispatchEvent(
             new KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" }),
         ),
     );
 
     assert.equal(document.activeElement, cells[1]);
-    const tooltip = document.body.querySelector<HTMLElement>("[role='tooltip']");
+    const tooltip =
+        document.body.querySelector<HTMLElement>("[role='tooltip']");
     assert.ok(tooltip);
     assert.match(tooltip.textContent, /Billing/);
     assert.match(tooltip.textContent, /2 chats/);
@@ -103,7 +106,7 @@ test("pointer hover opens the trend tooltip and follows movement", async () => {
 
     const cell = container.querySelector<HTMLElement>("[role='gridcell']");
     assert.ok(cell);
-    await act(() =>
+    await act(async () =>
         cell.dispatchEvent(
             new PointerEvent("pointerover", {
                 bubbles: true,
@@ -113,12 +116,13 @@ test("pointer hover opens the trend tooltip and follows movement", async () => {
         ),
     );
 
-    const tooltip = document.body.querySelector<HTMLElement>("[role='tooltip']");
+    const tooltip =
+        document.body.querySelector<HTMLElement>("[role='tooltip']");
     assert.ok(tooltip);
     assert.match(tooltip.textContent, /Billing/);
     const initialLeft = tooltip.style.left;
 
-    await act(() =>
+    await act(async () =>
         cell.dispatchEvent(
             new PointerEvent("pointermove", {
                 bubbles: true,
@@ -129,7 +133,7 @@ test("pointer hover opens the trend tooltip and follows movement", async () => {
     );
     assert.notEqual(tooltip.style.left, initialLeft);
 
-    await act(() =>
+    await act(async () =>
         cell.dispatchEvent(
             new PointerEvent("pointerout", {
                 bubbles: true,

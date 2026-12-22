@@ -223,10 +223,7 @@ export const TrendMatrix = ({
         });
     };
 
-    const moveTooltipToPointer = (
-        clientX: number,
-        clientY: number,
-    ): void => {
+    const moveTooltipToPointer = (clientX: number, clientY: number): void => {
         const position = { clientX, clientY };
         pointerPositionRef.current = position;
         if (tooltipRef.current !== null) {
@@ -318,8 +315,8 @@ export const TrendMatrix = ({
                         <CardTitle>Change over time</CardTitle>
                         <CardDescription>
                             Darker cells represent more distinct chats. Hover a
-                            cell or use arrow keys for counts; document cells also
-                            include answers that used documents.
+                            cell or use arrow keys for counts; document cells
+                            also include answers that used documents.
                         </CardDescription>
                     </div>
                     <ToggleGroup
@@ -340,9 +337,7 @@ export const TrendMatrix = ({
                         value={[dimension]}
                         variant="outline"
                     >
-                        <ToggleGroupItem value="topics">
-                            Topics
-                        </ToggleGroupItem>
+                        <ToggleGroupItem value="topics">Topics</ToggleGroupItem>
                         <ToggleGroupItem value="sources">
                             Sources
                         </ToggleGroupItem>
@@ -376,13 +371,16 @@ export const TrendMatrix = ({
                                     gridTemplateColumns: `minmax(13rem, 19rem) repeat(${bucketCount}, minmax(2rem, 1fr))`,
                                 }}
                             >
-                                <div className="contents" role="row">
+                                <div
+                                    className="contents"
+                                    role="row"
+                                >
                                     <div role="columnheader">
                                         <span className="sr-only">Trend</span>
                                     </div>
                                     {rows[0]?.points.map((point, index) => (
                                         <div
-                                            className="text-muted-foreground min-h-10 origin-bottom-left -rotate-45 self-end whitespace-nowrap text-xs"
+                                            className="text-muted-foreground min-h-10 origin-bottom-left -rotate-45 self-end text-xs whitespace-nowrap"
                                             key={point.bucket_start}
                                             role="columnheader"
                                         >

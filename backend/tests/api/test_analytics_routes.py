@@ -3,7 +3,7 @@ from itertools import pairwise
 from uuid import uuid4
 
 import pytest
-from httpx import ASGITransport, AsyncClient
+from httpx2 import ASGITransport, AsyncClient
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -1102,7 +1102,9 @@ async def test_adoption_returns_zeroes_for_empty_range_and_rejects_future_start(
             "/api/analytics/adoption",
             params={
                 "start": empty_day.isoformat(),
-                "end": empty_day.replace(hour=23, minute=59).isoformat(),
+                "end": empty_day.replace(
+                    hour=23, minute=59, second=59, microsecond=999_000
+                ).isoformat(),
             },
         )
         future_response = await client.get(
@@ -1112,7 +1114,9 @@ async def test_adoption_returns_zeroes_for_empty_range_and_rejects_future_start(
             "/api/analytics/adoption",
             params={
                 "start": empty_day.isoformat(),
-                "end": empty_day.replace(hour=23, minute=59).isoformat(),
+                "end": empty_day.replace(
+                    hour=23, minute=59, second=59, microsecond=999_000
+                ).isoformat(),
                 "browser_time_zone": "",
             },
         )
@@ -1132,6 +1136,65 @@ async def test_adoption_returns_zeroes_for_empty_range_and_rejects_future_start(
     assert invalid_timezone_response.json() == empty_body
     assert future_response.status_code == 400
     assert future_response.json() == {"detail": "Invalid time range"}
+
+
+@pytest.mark.asyncio
+async def test_adoption_average_counts_people_per_24_hours_back_from_range_end(
+    transactional_session: AsyncSession,
+) -> None:
+    reviewer = await _create_user(
+        transactional_session, group_slug=SystemGroupSlug.DEV, email_prefix="adoption-avg-reviewer"
+    )
+    regular = await _create_user(
+        transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="adoption-avg-regular"
+    )
+    returning = await _create_user(
+        transactional_session, group_slug=SystemGroupSlug.USER, email_prefix="adoption-avg-return"
+    )
+    end = datetime(2001, 5, 10, 9, 30, tzinfo=UTC)
+    regular_chat = _conversation(
+        title="Regular", created_at=end, is_public=False, user_id=regular.id
+    )
+    returning_chat = _conversation(
+        title="Returning", created_at=end, is_public=False, user_id=returning.id
+    )
+    transactional_session.add_all([regular_chat, returning_chat])
+    await transactional_session.flush()
+    hours_before_end = [
+        (regular_chat, 1),
+        (regular_chat, 2),
+        (returning_chat, 23),
+        (returning_chat, 25),
+        (regular_chat, 50),
+    ]
+    transactional_session.add_all(
+        Message(
+            role="user", content="Hi", conversation=chat, created_at=end - timedelta(hours=hours)
+        )
+        for chat, hours in hours_before_end
+    )
+    await transactional_session.commit()
+
+    async with AsyncClient(
+        transport=ASGITransport(app=app), base_url="http://testserver"
+    ) as client:
+        authenticate_client(client, reviewer.id)
+
+        async def average(range_hours: int) -> float | None:
+            response = await client.get(
+                "/api/analytics/adoption",
+                params={
+                    "start": (end - timedelta(hours=range_hours)).isoformat(),
+                    "end": end.isoformat(),
+                    "browser_time_zone": "America/New_York",
+                },
+            )
+            assert response.status_code == 200
+            return response.json()["average_daily_active_users"]
+
+        # Last 24 h: both people. 24-48 h ago: the returning person. The 12 h leftover is ignored.
+        assert await average(60) == pytest.approx(3 / 2)
+        assert await average(23) is None
 
 
 @pytest.mark.asyncio
@@ -1236,7 +1299,7 @@ async def test_adoption_reports_account_growth_and_internal_activity(
     await transactional_session.commit()
     time_params = {
         "start": first_day.replace(hour=0).isoformat(),
-        "end": last_day.replace(hour=23, minute=59).isoformat(),
+        "end": last_day.replace(hour=23, minute=59, second=59, microsecond=999_000).isoformat(),
     }
 
     async with AsyncClient(

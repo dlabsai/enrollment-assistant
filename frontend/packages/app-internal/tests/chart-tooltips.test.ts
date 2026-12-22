@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-import { createElement, type ComponentProps, type ReactNode } from "react";
+import { type ComponentProps, createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { test, vi } from "vitest";
 

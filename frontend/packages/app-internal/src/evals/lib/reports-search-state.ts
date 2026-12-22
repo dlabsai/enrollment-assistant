@@ -3,6 +3,7 @@ import {
     DATA_TABLE_PAGE_SIZE_OPTIONS,
     type DataTablePageSize,
 } from "../../components/data-table-constants";
+import { parsePositiveSafeInteger } from "../../lib/route-search";
 
 export type EvalReportsSortBy =
     | "audience"
@@ -38,19 +39,6 @@ export const DEFAULT_EVAL_REPORTS_SEARCH = {
     sortBy: "generated_at",
 } satisfies EvalReportsSearch;
 
-const parsePositiveInt = (value: unknown): number | undefined => {
-    if (typeof value === "number" && Number.isInteger(value) && value > 0) {
-        return value;
-    }
-
-    if (typeof value !== "string") {
-        return undefined;
-    }
-
-    const parsed = Number.parseInt(value, 10);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-};
-
 const parseBoolean = (value: unknown): boolean | undefined => {
     if (typeof value === "boolean") {
         return value;
@@ -70,7 +58,7 @@ const parseBoolean = (value: unknown): boolean | undefined => {
 const parsePageSize = (
     value: unknown,
 ): EvalReportsSearch["pageSize"] | undefined => {
-    const parsed = parsePositiveInt(value);
+    const parsed = parsePositiveSafeInteger(value);
     return DATA_TABLE_PAGE_SIZE_OPTIONS.find((option) => option === parsed);
 };
 
@@ -95,7 +83,9 @@ export const validateEvalReportsSearch = (
     search: Record<string, unknown>,
 ): EvalReportsSearch => ({
     desc: parseBoolean(search.desc) ?? DEFAULT_EVAL_REPORTS_SEARCH.desc,
-    page: parsePositiveInt(search.page) ?? DEFAULT_EVAL_REPORTS_SEARCH.page,
+    page:
+        parsePositiveSafeInteger(search.page) ??
+        DEFAULT_EVAL_REPORTS_SEARCH.page,
     pageSize:
         parsePageSize(search.pageSize) ?? DEFAULT_EVAL_REPORTS_SEARCH.pageSize,
     query:

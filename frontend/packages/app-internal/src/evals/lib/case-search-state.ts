@@ -3,14 +3,11 @@ import {
     DATA_TABLE_PAGE_SIZE_OPTIONS,
     type DataTablePageSize,
 } from "../../components/data-table-constants";
+import { parsePositiveSafeInteger } from "../../lib/route-search";
 import type { EvalSuite } from "../types";
 
 export type EvalCasesSortBy =
-    | "case_id"
-    | "message"
-    | "verified"
-    | "expected"
-    | "criteria";
+    "case_id" | "message" | "verified" | "expected" | "criteria";
 
 export interface EvalCasesSearch {
     caseId: string | undefined;
@@ -25,19 +22,6 @@ export interface EvalCasesSearch {
 const DEFAULT_PAGE = 1;
 const DEFAULT_PAGE_SIZE: EvalCasesSearch["pageSize"] =
     DATA_TABLE_DEFAULT_PAGE_SIZE;
-
-const parsePositiveInt = (value: unknown): number | undefined => {
-    if (typeof value === "number" && Number.isInteger(value) && value > 0) {
-        return value;
-    }
-
-    if (typeof value !== "string") {
-        return undefined;
-    }
-
-    const parsed = Number.parseInt(value, 10);
-    return Number.isInteger(parsed) && parsed > 0 ? parsed : undefined;
-};
 
 const parseBoolean = (value: unknown): boolean | undefined => {
     if (typeof value === "boolean") {
@@ -58,7 +42,7 @@ const parseBoolean = (value: unknown): boolean | undefined => {
 const parsePageSize = (
     value: unknown,
 ): EvalCasesSearch["pageSize"] | undefined => {
-    const parsed = parsePositiveInt(value);
+    const parsed = parsePositiveSafeInteger(value);
     return DATA_TABLE_PAGE_SIZE_OPTIONS.find((option) => option === parsed);
 };
 
@@ -83,7 +67,7 @@ export const validateEvalCasesSearch = (
             ? search.caseId
             : undefined,
     desc: parseBoolean(search.desc) ?? false,
-    page: parsePositiveInt(search.page) ?? DEFAULT_PAGE,
+    page: parsePositiveSafeInteger(search.page) ?? DEFAULT_PAGE,
     pageSize: parsePageSize(search.pageSize) ?? DEFAULT_PAGE_SIZE,
     query: typeof search.query === "string" ? search.query : "",
     sortBy: parseSortBy(search.sortBy),

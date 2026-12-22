@@ -7,7 +7,8 @@ export const canAccessView = (
     user: UserProfile | undefined,
 ): boolean => {
     switch (view) {
-        case "chat": {
+        case "chat":
+        case "updates": {
             return true;
         }
         case "chats": {
@@ -32,15 +33,14 @@ export const canAccessView = (
         case "traces": {
             return hasPermission(user, "access_traces");
         }
-        case "rag":
-        case "rag-jobs": {
+        case "rag": {
             return hasPermission(user, "access_rag");
         }
-        case "rag-viewer": {
-            return hasPermission(user, "access_rag_viewer");
-        }
         case "resources": {
-            return hasPermission(user, "access_resources");
+            return (
+                hasPermission(user, "access_resources") ||
+                hasPermission(user, "access_rag_viewer")
+            );
         }
         case "rbac": {
             return hasPermission(user, "access_rbac");

@@ -4,6 +4,7 @@ import { describe, it } from "vitest";
 
 import {
     type GenerationAttemptRecord,
+    observeGenerationAttemptUntilSettled,
     reconcileGenerationAttempt,
 } from "../src/chat/lib/generation-attempt";
 import type { ChatDetailResponse } from "../src/chat/types";
@@ -73,6 +74,7 @@ describe("generation attempt reconciliation", () => {
         assert.deepEqual(result, {
             status: "pending",
             conversationId: "chat-1",
+            attempt: attempt("pending"),
         });
     });
 
@@ -92,5 +94,49 @@ describe("generation attempt reconciliation", () => {
 
         assert.equal(statusUnavailable.status, "unavailable");
         assert.equal(detailUnavailable.status, "unavailable");
+    });
+
+    it("keeps observing a reconnected pending attempt until its answer is durable", async () => {
+        let attemptReads = 0;
+        const pendingActivities: GenerationAttemptRecord[] = [];
+        const result = await observeGenerationAttemptUntilSettled(
+            async () => {
+                attemptReads += 1;
+                return attemptReads === 1
+                    ? attempt("pending")
+                    : attempt("completed", "assistant-1");
+            },
+            async (_conversationId, assistantMessageId) =>
+                detail(assistantMessageId),
+            {
+                onPending: (pendingAttempt) => {
+                    pendingActivities.push(pendingAttempt);
+                },
+                pollIntervalMs: 0,
+            },
+        );
+
+        assert.equal(result.status, "recovered");
+        assert.equal(attemptReads, 2);
+        assert.deepEqual(pendingActivities, [attempt("pending")]);
+    });
+
+    it("retries observation after an unavailable status read", async () => {
+        let attemptReads = 0;
+        const result = await observeGenerationAttemptUntilSettled(
+            async () => {
+                attemptReads += 1;
+                if (attemptReads === 1) {
+                    throw new Error("temporary network failure");
+                }
+                return attempt("completed", "assistant-1");
+            },
+            async (_conversationId, assistantMessageId) =>
+                detail(assistantMessageId),
+            { pollIntervalMs: 0 },
+        );
+
+        assert.equal(result.status, "recovered");
+        assert.equal(attemptReads, 2);
     });
 });

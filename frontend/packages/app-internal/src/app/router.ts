@@ -3,58 +3,144 @@ import {
     createRootRoute,
     createRoute,
     createRouter,
+    lazyRouteComponent,
     redirect,
 } from "@tanstack/react-router";
 
-import { AdoptionPage } from "../adoption/components/adoption-page";
 import { InvestigatePage } from "../chat/components/chat-page";
-import { AnalyticsPage } from "../chat-analytics/components/analytics-page";
-import { ChatInsightsPage } from "../chat-insights/components/chat-insights-page";
-import {
-    ChatDetailPage,
-    ChatsPage,
-    InvestigationDetailPage,
-    InvestigationsPage,
-} from "../chats/components/chats-page";
 import { validateChatsSearch } from "../chats/lib/search-state";
-import {
-    ComplianceFlagPage,
-    ComplianceHomePage,
-    ComplianceInstructionsPage,
-    CompliancePage,
-    ComplianceScreeningPage,
-} from "../compliance/components/compliance-page";
 import { validateComplianceSearch } from "../compliance/lib/presentation";
-import { EvalCasesPage } from "../evals/components/eval-cases-page";
-import { EvalsPage } from "../evals/components/evals-page";
-import { EvalsReportsPage } from "../evals/components/evals-reports-page";
+import { LoadingState } from "../components/page-state";
 import { validateEvalCasesSearch } from "../evals/lib/case-search-state";
 import { validateEvalReportsSearch } from "../evals/lib/reports-search-state";
-import { FeedbackPage } from "../feedback/components/feedback-page";
 import { validateFeedbackSearch } from "../feedback/lib/search-state";
-import { InstructionsPage } from "../instructions/components/instructions-page";
-import { MessagesPage } from "../messages/components/messages-page";
 import { validateMessagesSearch } from "../messages/lib/search-state";
-import { PublicAnalyticsPage } from "../public-analytics/components/public-analytics-page";
-import { QualityPage } from "../quality/components/quality-page";
-import { RagPage } from "../rag/components/rag-page";
-import { RagJobsPage } from "../rag-jobs/components/rag-jobs-page";
-import { RagViewerPage } from "../rag-viewer/components/rag-viewer-page";
-import { validateRagViewerSearch } from "../rag-viewer/lib/search-state";
-import { RbacPage } from "../rbac/components/rbac-page";
-import { ResourcesPage } from "../resources/components/resources-page";
+import { validateResourceDiagnosticSearch } from "../resources/lib/diagnostic-search-state";
 import { validateResourcesSearch } from "../resources/lib/search-state";
-import { SettingsPage } from "../settings/components/settings-page";
-import { EvalTracesPage } from "../traces/components/eval-traces-page";
-import {
-    EvalTraceDetailPage,
-    TraceDetailPage,
-} from "../traces/components/trace-detail-page";
-import { TracesPage } from "../traces/components/traces-page";
-import { UsagePage } from "../usage/components/usage-page";
 import { ChatRoute } from "./chat-route";
 import { App } from "./components/app";
 import type { AppView } from "./feature-flags";
+
+const AdoptionPage = lazyRouteComponent(
+    async () => import("../adoption/components/adoption-page"),
+    "AdoptionPage",
+);
+const AnalyticsPage = lazyRouteComponent(
+    async () => import("../chat-analytics/components/analytics-page"),
+    "AnalyticsPage",
+);
+const ChatInsightsPage = lazyRouteComponent(
+    async () => import("../chat-insights/components/chat-insights-page"),
+    "ChatInsightsPage",
+);
+const ChatDetailPage = lazyRouteComponent(
+    async () => import("../chats/components/chats-page"),
+    "ChatDetailPage",
+);
+const ChatsPage = lazyRouteComponent(
+    async () => import("../chats/components/chats-page"),
+    "ChatsPage",
+);
+const InvestigationDetailPage = lazyRouteComponent(
+    async () => import("../chats/components/chats-page"),
+    "InvestigationDetailPage",
+);
+const InvestigationsPage = lazyRouteComponent(
+    async () => import("../chats/components/chats-page"),
+    "InvestigationsPage",
+);
+const ComplianceFlagPage = lazyRouteComponent(
+    async () => import("../compliance/components/compliance-page"),
+    "ComplianceFlagPage",
+);
+const ComplianceHomePage = lazyRouteComponent(
+    async () => import("../compliance/components/compliance-page"),
+    "ComplianceHomePage",
+);
+const ComplianceInstructionsPage = lazyRouteComponent(
+    async () => import("../compliance/components/compliance-page"),
+    "ComplianceInstructionsPage",
+);
+const CompliancePage = lazyRouteComponent(
+    async () => import("../compliance/components/compliance-page"),
+    "CompliancePage",
+);
+const ComplianceScreeningPage = lazyRouteComponent(
+    async () => import("../compliance/components/compliance-page"),
+    "ComplianceScreeningPage",
+);
+const EvalCasesPage = lazyRouteComponent(
+    async () => import("../evals/components/eval-cases-page"),
+    "EvalCasesPage",
+);
+const EvalsPage = lazyRouteComponent(
+    async () => import("../evals/components/evals-page"),
+    "EvalsPage",
+);
+const EvalsReportsPage = lazyRouteComponent(
+    async () => import("../evals/components/evals-reports-page"),
+    "EvalsReportsPage",
+);
+const FeedbackPage = lazyRouteComponent(
+    async () => import("../feedback/components/feedback-page"),
+    "FeedbackPage",
+);
+const InstructionsPage = lazyRouteComponent(
+    async () => import("../instructions/components/instructions-page"),
+    "InstructionsPage",
+);
+const MessagesPage = lazyRouteComponent(
+    async () => import("../messages/components/messages-page"),
+    "MessagesPage",
+);
+const PublicAnalyticsPage = lazyRouteComponent(
+    async () => import("../public-analytics/components/public-analytics-page"),
+    "PublicAnalyticsPage",
+);
+const QualityPage = lazyRouteComponent(
+    async () => import("../quality/components/quality-page"),
+    "QualityPage",
+);
+const RagPage = lazyRouteComponent(
+    async () => import("../rag/components/rag-page"),
+    "RagPage",
+);
+const RbacPage = lazyRouteComponent(
+    async () => import("../rbac/components/rbac-page"),
+    "RbacPage",
+);
+const ResourcesPage = lazyRouteComponent(
+    async () => import("../resources/components/resources-page"),
+    "ResourcesPage",
+);
+const SettingsPage = lazyRouteComponent(
+    async () => import("../settings/components/settings-page"),
+    "SettingsPage",
+);
+const EvalTracesPage = lazyRouteComponent(
+    async () => import("../traces/components/eval-traces-page"),
+    "EvalTracesPage",
+);
+const EvalTraceDetailPage = lazyRouteComponent(
+    async () => import("../traces/components/trace-detail-page"),
+    "EvalTraceDetailPage",
+);
+const TraceDetailPage = lazyRouteComponent(
+    async () => import("../traces/components/trace-detail-page"),
+    "TraceDetailPage",
+);
+const TracesPage = lazyRouteComponent(
+    async () => import("../traces/components/traces-page"),
+    "TracesPage",
+);
+const UpdatesPage = lazyRouteComponent(
+    async () => import("../updates/components/updates-page"),
+    "UpdatesPage",
+);
+const UsagePage = lazyRouteComponent(
+    async () => import("../usage/components/usage-page"),
+    "UsagePage",
+);
 
 const RootRoute = createRootRoute({
     component: App,
@@ -118,6 +204,9 @@ const redirectToView = (view: AppView): ReturnType<typeof redirect> => {
             return redirect({
                 to: "/usage",
             });
+        }
+        case "updates": {
+            return redirect({ to: "/updates" });
         }
         case "traces": {
             return redirect({
@@ -191,16 +280,6 @@ const redirectToView = (view: AppView): ReturnType<typeof redirect> => {
         case "rag": {
             return redirect({
                 to: "/rag",
-            });
-        }
-        case "rag-jobs": {
-            return redirect({
-                to: "/rag-jobs",
-            });
-        }
-        case "rag-viewer": {
-            return redirect({
-                to: "/rag-viewer",
             });
         }
         case "resources": {
@@ -359,6 +438,12 @@ const UsageRoute = createRoute({
     component: UsagePage,
 });
 
+const UpdatesRoute = createRoute({
+    getParentRoute: () => RootRoute,
+    path: "/updates",
+    component: UpdatesPage,
+});
+
 const TracesRoute = createRoute({
     getParentRoute: () => RootRoute,
     path: "/traces",
@@ -473,10 +558,11 @@ const RagRoute = createRoute({
     component: RagPage,
 });
 
-const RagJobsRoute = createRoute({
+// Build jobs now live below the Builder; keep old links working.
+const RagJobsRedirectRoute = createRoute({
     getParentRoute: () => RootRoute,
     path: "/rag-jobs",
-    component: RagJobsPage,
+    beforeLoad: () => redirect({ to: "/rag" }),
 });
 
 const SettingsRoute = createRoute({
@@ -485,11 +571,20 @@ const SettingsRoute = createRoute({
     component: SettingsPage,
 });
 
-const RagViewerRoute = createRoute({
+const RagViewerRedirectRoute = createRoute({
     getParentRoute: () => RootRoute,
     path: "/rag-viewer",
-    validateSearch: validateRagViewerSearch,
-    component: RagViewerPage,
+    validateSearch: validateResourceDiagnosticSearch,
+    beforeLoad: ({ search }) =>
+        redirect({
+            replace: true,
+            search: {
+                ...search,
+                diagnosticTool: "retrieval",
+                view: "diagnostics",
+            },
+            to: "/resources",
+        }),
 });
 
 const ResourcesRoute = createRoute({
@@ -517,6 +612,7 @@ const routeTree = RootRoute.addChildren([
     InvestigationsRoute,
     InvestigationDetailRoute,
     UsageRoute,
+    UpdatesRoute,
     TracesRoute,
     TraceDetailRoute,
     AnalyticsRoute,
@@ -531,8 +627,8 @@ const routeTree = RootRoute.addChildren([
     EvalTraceDetailRoute,
     InstructionsRoute,
     RagRoute,
-    RagJobsRoute,
-    RagViewerRoute,
+    RagJobsRedirectRoute,
+    RagViewerRedirectRoute,
     ResourcesRoute,
     RbacRoute,
     SettingsRoute,
@@ -541,6 +637,7 @@ const routeTree = RootRoute.addChildren([
 export const router = createRouter({
     routeTree,
     history: createHashHistory(),
+    defaultPendingComponent: LoadingState,
 });
 
 declare module "@tanstack/react-router" {

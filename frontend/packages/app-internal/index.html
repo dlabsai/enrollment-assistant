@@ -21,9 +21,14 @@
                 if (!document.title.startsWith("DEV · ")) {
                     document.title = `DEV · ${document.title}`;
                 }
-                document.querySelector("link[rel='icon']")?.setAttribute("href", "/assets/icons/dev.svg");
+                document
+                    .querySelector("link[rel='icon']")
+                    ?.setAttribute("href", "/assets/icons/dev.svg");
             }
-            if (import.meta.env.DEV && import.meta.env.VITE_REACT_GRAB === "true") {
+            if (
+                import.meta.env.DEV &&
+                import.meta.env.VITE_REACT_GRAB === "true"
+            ) {
                 import("react-grab");
             }
         </script>

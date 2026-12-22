@@ -737,9 +737,7 @@ async def get_tool_sources_used_by_message_ids(
         )
     ).all()
     trace_to_message_id = {
-        trace_id: message_id
-        for message_id, trace_id in trace_rows
-        if message_id is not None and trace_id is not None
+        trace_id: message_id for message_id, trace_id in trace_rows if message_id is not None
     }
     if not trace_to_message_id:
         return {}

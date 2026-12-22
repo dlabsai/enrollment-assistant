@@ -8,6 +8,7 @@ interface AsyncDataRequest<T> {
     enabled: boolean;
     errorMessage: string;
     load: AsyncDataLoader<T>;
+    requestKey: unknown;
     refreshVersion: number;
 }
 
@@ -25,6 +26,7 @@ interface UseAsyncDataOptions<T> {
     errorMessage: string;
     initialData: T;
     load: AsyncDataLoader<T>;
+    requestKey?: unknown;
 }
 
 interface UseAsyncDataResult<T> {
@@ -42,6 +44,7 @@ export const useAsyncData = <T>({
     errorMessage,
     initialData,
     load,
+    requestKey,
 }: UseAsyncDataOptions<T>): UseAsyncDataResult<T> => {
     const [refreshVersion, setRefreshVersion] = useState(0);
     const request = useMemo<AsyncDataRequest<T>>(
@@ -50,9 +53,17 @@ export const useAsyncData = <T>({
             enabled,
             errorMessage,
             load,
+            requestKey,
             refreshVersion,
         }),
-        [clearDataOnError, enabled, errorMessage, load, refreshVersion],
+        [
+            clearDataOnError,
+            enabled,
+            errorMessage,
+            load,
+            refreshVersion,
+            requestKey,
+        ],
     );
     const [state, setState] = useState<AsyncDataState<T>>(() => ({
         data: initialData,

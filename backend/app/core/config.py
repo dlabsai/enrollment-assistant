@@ -1,8 +1,9 @@
+import re
 from pathlib import Path
 from typing import Annotated, Any, Literal
 from urllib.parse import urlsplit
 
-from pydantic import AnyUrl, BeforeValidator, Field, computed_field
+from pydantic import AnyUrl, BeforeValidator, Field, computed_field, field_validator
 from pydantic_core import MultiHostUrl
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -42,10 +43,24 @@ class Settings(BaseSettings):
 
     API_STR: str = "/api"
     FRONTEND_HOST: str = "http://localhost:9000"
-    ENVIRONMENT: Literal["local", "staging", "production"] = "local"
-    DEBUG: bool = True
+    # Fails closed: local-only conveniences need an explicit ENVIRONMENT=local.
+    ENVIRONMENT: Literal["local", "staging", "production"] = "production"
+    # Console dumps of chat content; honored only when ENVIRONMENT=local.
+    DEBUG: bool = False
 
     BACKEND_CORS_ORIGINS: Annotated[list[AnyUrl] | str, BeforeValidator(parse_cors)] = []
+    BACKEND_CORS_ORIGIN_REGEX: str = ""
+
+    @field_validator("BACKEND_CORS_ORIGIN_REGEX")
+    @classmethod
+    def validate_cors_origin_regex(cls, value: str) -> str:
+        if value:
+            re.compile(value)
+        return value
+
+    def matches_cors_origin_regex(self, origin: str) -> bool:
+        pattern = self.BACKEND_CORS_ORIGIN_REGEX
+        return bool(pattern and re.fullmatch(pattern, origin))
 
     @computed_field
     @property
@@ -120,9 +135,19 @@ class Settings(BaseSettings):
         )
 
     MODELS: str = ""
-    "azure/gpt-5.4,azure/gpt-5.4-mini,"
-    "azure/gpt-5.3-chat,azure/gpt-5.5,"
-    "openrouter/*"
+
+    @property
+    def configured_models(self) -> list[str]:
+        return [model.strip() for model in self.MODELS.split(",") if model.strip()]
+
+    def is_selectable_model(self, model: str) -> bool:
+        """Whether a client may request this model; `provider/*` entries allow that prefix."""
+        if model.startswith("stress/"):
+            return self.ENVIRONMENT != "production"
+        return any(
+            model == entry or (entry.endswith("/*") and model.startswith(entry.removesuffix("*")))
+            for entry in self.configured_models
+        )
 
     # Azure OpenAI Resource 1 settings
     AZURE_API_KEY_1: str = ""
@@ -222,6 +247,8 @@ class Settings(BaseSettings):
     STRESS_FAKE_LLM_RESPONSE_PADDING_BYTES: int = 0
 
     PASSWORD_REGISTRATION_ENABLED: bool = False
+    # Anonymous website-widget Chat and its contact form; set false for staff-only deployments.
+    PUBLIC_CHAT_ENABLED: bool = True
     USER_REGISTRATION_TOKEN: str | None = None
     ADMIN_REGISTRATION_TOKEN: str | None = None
     DEV_REGISTRATION_TOKEN: str | None = None
@@ -353,6 +380,9 @@ class Settings(BaseSettings):
 
         if self.REFRESH_TOKEN_COOKIE_PATH is None:
             object.__setattr__(self, "REFRESH_TOKEN_COOKIE_PATH", f"{self.API_STR}/auth")
+
+        if self.ENVIRONMENT != "local":
+            object.__setattr__(self, "DEBUG", False)
 
         if self.REFRESH_TOKEN_COOKIE_SECURE is None:
             object.__setattr__(self, "REFRESH_TOKEN_COOKIE_SECURE", self.ENVIRONMENT != "local")

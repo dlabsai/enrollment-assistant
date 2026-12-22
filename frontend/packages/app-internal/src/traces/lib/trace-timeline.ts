@@ -148,8 +148,7 @@ const normalizeDuration = (durationMs: number | undefined): number =>
 
 const getNiceTickInterval = (durationMs: number): number => {
     const targetInterval =
-        durationMs /
-        (TRACE_TIMELINE_SCALE_WIDTH_PX / TARGET_TICK_SPACING_PX);
+        durationMs / (TRACE_TIMELINE_SCALE_WIDTH_PX / TARGET_TICK_SPACING_PX);
     if (targetInterval === 0) {
         return durationMs;
     }
@@ -166,12 +165,9 @@ const getNiceTickInterval = (durationMs: number): number => {
 };
 
 const formatDecimal = (value: number, fractionDigits: number): string =>
-    Number.isInteger(value)
+    Number.isSafeInteger(value)
         ? String(value)
-        : value
-              .toFixed(fractionDigits)
-              .replace(/0+$/u, "")
-              .replace(/\.$/u, "");
+        : value.toFixed(fractionDigits).replace(/0+$/u, "").replace(/\.$/u, "");
 
 const formatTraceTimelineOffset = (offsetMs: number): string => {
     if (offsetMs === 0) {
@@ -239,8 +235,7 @@ export const buildTraceTimelineScale = (
         return {
             label: formatTraceTimelineOffset(offsetMs),
             leftPx:
-                (offsetMs / normalizedDuration) *
-                TRACE_TIMELINE_SCALE_WIDTH_PX,
+                (offsetMs / normalizedDuration) * TRACE_TIMELINE_SCALE_WIDTH_PX,
             offsetMs,
         };
     });

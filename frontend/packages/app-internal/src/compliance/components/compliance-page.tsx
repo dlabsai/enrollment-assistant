@@ -4,14 +4,17 @@ import {
     useParams,
     useSearch,
 } from "@tanstack/react-router";
-import type { ColumnDef, PaginationState } from "@tanstack/react-table";
+import type { PaginationState } from "@tanstack/react-table";
 import { Badge } from "@va/shared/components/ui/badge";
 import { Button } from "@va/shared/components/ui/button";
 import { ArrowLeft, BookOpenText } from "lucide-react";
 import { type JSX, useCallback, useState } from "react";
 
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
-import { DataTable } from "../../components/data-table";
+import {
+    DataTable,
+    type DataTableColumnDef,
+} from "../../components/data-table";
 import { getDefaultDataTablePageSize } from "../../components/data-table-constants";
 import { PageHeader } from "../../components/page-header";
 import { PageSection, PageShell } from "../../components/page-shell";
@@ -30,7 +33,7 @@ import { InstructionsPanel } from "./instructions-panel";
 import { NewScreening } from "./new-screening";
 import { ScreeningWorkspace } from "./screening-workspace";
 
-const screeningColumns: ColumnDef<ScreeningSummary>[] = [
+const screeningColumns: DataTableColumnDef<ScreeningSummary>[] = [
     {
         id: "period",
         header: "Period",
@@ -179,7 +182,7 @@ export const ComplianceHomePage = (): JSX.Element => {
 export const ComplianceInstructionsPage = (): JSX.Element => {
     const navigate = useNavigate({ from: "/compliance/instructions" });
     return (
-        <PageShell className="tabular-nums [scrollbar-gutter:stable]">
+        <PageShell className="[scrollbar-gutter:stable] tabular-nums">
             <PageHeader
                 title="Screening instructions"
                 titleAddon={

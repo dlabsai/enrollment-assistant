@@ -285,7 +285,7 @@ export const buildSpanTree = (spans: TraceSpan[]): SpanNode[] => {
         children.set(parent, list);
     }
 
-    for (const [key, list] of children.entries()) {
+    for (const [key, list] of children) {
         const sorted = list.toSorted((left, right) => {
             const leftStart = getResolvedSpanTiming(left).start ?? 0;
             const rightStart = getResolvedSpanTiming(right).start ?? 0;

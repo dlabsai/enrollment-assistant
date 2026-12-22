@@ -1,4 +1,3 @@
-import { IconMail } from "@tabler/icons-react";
 import {
     Card,
     CardAction,
@@ -7,6 +6,7 @@ import {
     CardHeader,
     CardTitle,
 } from "@va/shared/components/ui/card";
+import { Mail } from "lucide-react";
 import type { JSX } from "react";
 
 import { formatLocaleNumber } from "../../lib/number-format";
@@ -30,7 +30,7 @@ export const PublicAnalyticsSummaryCards = ({
                     {formatLocaleNumber(summary.total_leads)}
                 </CardTitle>
                 <CardAction>
-                    <IconMail className="text-muted-foreground size-5" />
+                    <Mail className="text-muted-foreground size-5" />
                 </CardAction>
             </CardHeader>
             <CardContent className="text-muted-foreground text-sm">

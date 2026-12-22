@@ -13,6 +13,7 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from "@va/shared/components/ui/popover";
+import { cn } from "@va/shared/lib/utils";
 import { Check, ChevronsUpDown, X } from "lucide-react";
 import { type JSX, useMemo, useState } from "react";
 
@@ -43,7 +44,10 @@ export const TestCaseSelector = ({
 }: TestCaseSelectorProps): JSX.Element => {
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState("");
-    const selectedSet = useMemo(() => new Set(selectedValues), [selectedValues]);
+    const selectedSet = useMemo(
+        () => new Set(selectedValues),
+        [selectedValues],
+    );
     const normalizedSearch = normalizeSearch(search);
     const filteredOptions = useMemo(() => {
         const query = normalizedSearch.toLowerCase();
@@ -85,11 +89,15 @@ export const TestCaseSelector = ({
         onSelectedValuesChange(next);
     };
     const selectAllOptions = (): void => {
-        const extras = selectedValues.filter((entry) => !options.includes(entry));
+        const extras = selectedValues.filter(
+            (entry) => !options.includes(entry),
+        );
         onSelectedValuesChange([...extras, ...options]);
     };
     const removeValue = (caseId: string): void => {
-        onSelectedValuesChange(selectedValues.filter((entry) => entry !== caseId));
+        onSelectedValuesChange(
+            selectedValues.filter((entry) => entry !== caseId),
+        );
     };
     const label =
         triggerLabel ??
@@ -118,7 +126,10 @@ export const TestCaseSelector = ({
                             variant="outline"
                         >
                             <span className="truncate">{label}</span>
-                            <ChevronsUpDown className="text-muted-foreground size-4" />
+                            <ChevronsUpDown
+                                className="text-muted-foreground"
+                                data-icon="inline-end"
+                            />
                         </Button>
                     }
                 />
@@ -134,7 +145,8 @@ export const TestCaseSelector = ({
                         />
                         <div className="text-muted-foreground flex items-center justify-between gap-2 border-b px-3 py-2 text-xs">
                             <span>
-                                {formatLocaleNumber(options.length)} {availableLabel}
+                                {formatLocaleNumber(options.length)}{" "}
+                                {availableLabel}
                             </span>
                             <div className="flex items-center gap-2">
                                 <Button
@@ -173,9 +185,13 @@ export const TestCaseSelector = ({
                                             value={caseId}
                                         >
                                             <Check
-                                                className={`size-4 ${isSelected ? "opacity-100" : "opacity-0"}`}
+                                                className={cn(
+                                                    !isSelected && "opacity-0",
+                                                )}
                                             />
-                                            <span className="truncate">{caseId}</span>
+                                            <span className="truncate">
+                                                {caseId}
+                                            </span>
                                         </CommandItem>
                                     );
                                 })}
@@ -187,7 +203,7 @@ export const TestCaseSelector = ({
                                         }}
                                         value={normalizedSearch}
                                     >
-                                        <Check className="size-4 opacity-0" />
+                                        <Check className="opacity-0" />
                                         <span>Add {normalizedSearch}</span>
                                     </CommandItem>
                                 )}

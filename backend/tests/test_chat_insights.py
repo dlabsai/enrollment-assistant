@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
-from httpx import ASGITransport, AsyncClient, Request, Response
+from httpx2 import ASGITransport, AsyncClient, Request, Response
 from openai import BadRequestError
 from pydantic_ai.exceptions import ContentFilterError, ModelHTTPError
 from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
@@ -342,7 +342,6 @@ async def test_run_failure_logs_full_exception(
         raise RuntimeError("run-debug-marker")
 
     monkeypatch.setattr(service_module, "_execute_claim_work", fail_run)
-    monkeypatch.setattr(service_module.logger, "disabled", False)
     caplog.set_level(logging.ERROR, logger="demo-va")
     claim = service_module.RunClaim(run_id=uuid4(), token=uuid4())
 

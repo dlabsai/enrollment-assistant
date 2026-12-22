@@ -501,7 +501,7 @@ export const buildActivityLogFromTrace = (
             }
 
             let resultIndex = fallbackToolCalls.length;
-            for (const [name, values] of resultsByName.entries()) {
+            for (const [name, values] of resultsByName) {
                 for (const result of values) {
                     const toolOutput = parseJsonRecursively(result);
                     const entryById =
@@ -538,7 +538,7 @@ export const buildActivityLogFromTrace = (
                 }
             }
 
-            for (const [callId, values] of requestResultsById.entries()) {
+            for (const [callId, values] of requestResultsById) {
                 for (const result of values) {
                     const toolOutput = parseJsonRecursively(result);
                     const pendingEntry = pendingToolEntriesById.get(callId);
@@ -581,7 +581,7 @@ export const buildActivityLogFromTrace = (
                 }
             }
 
-            for (const [name, values] of requestResultsByName.entries()) {
+            for (const [name, values] of requestResultsByName) {
                 for (const result of values) {
                     const toolOutput = parseJsonRecursively(result);
                     const pendingEntry = popPendingByName(name);
@@ -647,7 +647,8 @@ const getFallbackParentId = (
     entries: LoadingActivityLogEntry[],
 ): string | undefined => {
     const answerAgentEntry = entries.find(
-        (entry) => entry.kind === "agent" && ANSWER_AGENT_LABELS.has(entry.label),
+        (entry) =>
+            entry.kind === "agent" && ANSWER_AGENT_LABELS.has(entry.label),
     );
     if (answerAgentEntry !== undefined) {
         return answerAgentEntry.id;
@@ -658,14 +659,16 @@ const getFallbackParentId = (
 
 const getFallbackInsertIndex = (entries: LoadingActivityLogEntry[]): number => {
     const answerAgentIndex = entries.findIndex(
-        (entry) => entry.kind === "agent" && ANSWER_AGENT_LABELS.has(entry.label),
+        (entry) =>
+            entry.kind === "agent" && ANSWER_AGENT_LABELS.has(entry.label),
     );
     if (answerAgentIndex !== -1) {
         return answerAgentIndex + 1;
     }
 
     const guardrailsIndex = entries.findIndex(
-        (entry) => entry.kind === "agent" && entry.label === GUARDRAILS_AGENT_LABEL,
+        (entry) =>
+            entry.kind === "agent" && entry.label === GUARDRAILS_AGENT_LABEL,
     );
     if (guardrailsIndex !== -1) {
         return guardrailsIndex;

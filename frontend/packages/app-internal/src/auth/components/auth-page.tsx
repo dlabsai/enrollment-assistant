@@ -8,19 +8,17 @@ import {
     CardTitle,
 } from "@va/shared/components/ui/card";
 import {
-    Form,
-    FormControl,
-    FormField,
-    FormItem,
-    FormLabel,
-    FormMessage,
-} from "@va/shared/components/ui/form";
+    Field,
+    FieldError,
+    FieldGroup,
+    FieldLabel,
+} from "@va/shared/components/ui/field";
 import { Input } from "@va/shared/components/ui/input";
 import { UNIVERSITY_NAME } from "@va/shared/config";
 import { isApiError } from "@va/shared/lib/api-client";
 import { logger } from "@va/shared/lib/logger";
 import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 
 import { useAuth } from "../contexts/auth-context";
 import {
@@ -280,7 +278,7 @@ export const AuthPage = (): JSX.Element => {
                     </CardHeader>
                     <CardContent>
                         {teamsOnlyMode ? (
-                            <div className="space-y-4">
+                            <div className="flex flex-col gap-4">
                                 {displayedError !== undefined &&
                                     displayedError !== "" && (
                                         <Alert variant="destructive">
@@ -304,192 +302,275 @@ export const AuthPage = (): JSX.Element => {
                                 </Button>
                             </div>
                         ) : (
-                            <Form {...form}>
-                                <form
-                                    className="space-y-4"
-                                    onSubmit={(event) => {
-                                        void form.handleSubmit(handleSubmit)(
-                                            event,
-                                        );
-                                    }}
-                                >
-                                    {activeMode === "login" &&
-                                        browserMicrosoftSsoEnabled && (
-                                            <div className="space-y-3">
-                                                <Button
-                                                    className="w-full"
-                                                    disabled={isBusy}
-                                                    onClick={
-                                                        signInWithMicrosoft
-                                                    }
-                                                    type="button"
-                                                    variant="outline"
-                                                >
-                                                    Continue with Microsoft
-                                                </Button>
-                                                <p className="text-muted-foreground text-center text-sm">
-                                                    Or use email and password
-                                                </p>
-                                            </div>
-                                        )}
-
-                                    {activeMode === "register" && (
-                                        <FormField
-                                            control={form.control}
-                                            name="name"
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>Name</FormLabel>
-                                                    <FormControl>
-                                                        <Input
-                                                            {...field}
-                                                            disabled={isBusy}
-                                                            placeholder="Jane Doe"
-                                                            required
-                                                        />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    )}
-
-                                    <FormField
-                                        control={form.control}
-                                        name="email"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Email</FormLabel>
-                                                <FormControl>
-                                                    <Input
-                                                        {...field}
-                                                        disabled={isBusy}
-                                                        placeholder="you@example.com"
-                                                        required
-                                                        type="email"
-                                                    />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-
-                                    <FormField
-                                        control={form.control}
-                                        name="password"
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Password</FormLabel>
-                                                <FormControl>
-                                                    <Input
-                                                        {...field}
-                                                        disabled={isBusy}
-                                                        required
-                                                        type="password"
-                                                    />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-
-                                    {activeMode === "register" && (
-                                        <FormField
-                                            control={form.control}
-                                            name="confirmPassword"
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>
-                                                        Confirm password
-                                                    </FormLabel>
-                                                    <FormControl>
-                                                        <Input
-                                                            {...field}
-                                                            disabled={isBusy}
-                                                            required
-                                                            type="password"
-                                                        />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    )}
-
-                                    {activeMode === "register" && (
-                                        <FormField
-                                            control={form.control}
-                                            name="registration_token"
-                                            render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>
-                                                        Registration token
-                                                    </FormLabel>
-                                                    <FormControl>
-                                                        <Input
-                                                            {...field}
-                                                            disabled={isBusy}
-                                                            required
-                                                            type="password"
-                                                        />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )}
-                                        />
-                                    )}
-
-                                    {displayedError !== undefined &&
-                                        displayedError !== "" && (
-                                            <Alert variant="destructive">
-                                                <AlertDescription>
-                                                    {displayedError}
-                                                </AlertDescription>
-                                            </Alert>
-                                        )}
-
-                                    {teamsSsoEnabled &&
-                                        teamsAuthMode !== "outside" &&
-                                        activeMode === "login" && (
+                            <form
+                                className="flex flex-col gap-4"
+                                onSubmit={(event) => {
+                                    void form.handleSubmit(handleSubmit)(event);
+                                }}
+                            >
+                                {activeMode === "login" &&
+                                    browserMicrosoftSsoEnabled && (
+                                        <div className="flex flex-col gap-3">
                                             <Button
                                                 className="w-full"
                                                 disabled={isBusy}
-                                                onClick={() => {
-                                                    void handleTeamsSsoSignIn();
-                                                }}
+                                                onClick={signInWithMicrosoft}
                                                 type="button"
                                                 variant="outline"
                                             >
-                                                {teamsSsoLoading
-                                                    ? "Connecting to Teams..."
-                                                    : "Continue with Microsoft Teams"}
+                                                Continue with Microsoft
+                                            </Button>
+                                            <p className="text-muted-foreground text-center text-sm">
+                                                Or use email and password
+                                            </p>
+                                        </div>
+                                    )}
+
+                                <FieldGroup className="gap-4">
+                                    {activeMode === "register" && (
+                                        <Controller
+                                            control={form.control}
+                                            name="name"
+                                            render={({ field, fieldState }) => (
+                                                <Field
+                                                    data-disabled={isBusy}
+                                                    data-invalid={
+                                                        fieldState.invalid
+                                                    }
+                                                >
+                                                    <FieldLabel htmlFor="auth-name">
+                                                        Name
+                                                    </FieldLabel>
+                                                    <Input
+                                                        {...field}
+                                                        aria-describedby={
+                                                            fieldState.invalid
+                                                                ? "auth-name-error"
+                                                                : undefined
+                                                        }
+                                                        aria-invalid={
+                                                            fieldState.invalid
+                                                        }
+                                                        disabled={isBusy}
+                                                        id="auth-name"
+                                                        placeholder="Jane Doe"
+                                                        required
+                                                    />
+                                                    <FieldError
+                                                        errors={[
+                                                            fieldState.error,
+                                                        ]}
+                                                        id="auth-name-error"
+                                                    />
+                                                </Field>
+                                            )}
+                                        />
+                                    )}
+
+                                    <Controller
+                                        control={form.control}
+                                        name="email"
+                                        render={({ field, fieldState }) => (
+                                            <Field
+                                                data-disabled={isBusy}
+                                                data-invalid={
+                                                    fieldState.invalid
+                                                }
+                                            >
+                                                <FieldLabel htmlFor="auth-email">
+                                                    Email
+                                                </FieldLabel>
+                                                <Input
+                                                    {...field}
+                                                    aria-describedby={
+                                                        fieldState.invalid
+                                                            ? "auth-email-error"
+                                                            : undefined
+                                                    }
+                                                    aria-invalid={
+                                                        fieldState.invalid
+                                                    }
+                                                    disabled={isBusy}
+                                                    id="auth-email"
+                                                    placeholder="you@example.com"
+                                                    required
+                                                    type="email"
+                                                />
+                                                <FieldError
+                                                    errors={[fieldState.error]}
+                                                    id="auth-email-error"
+                                                />
+                                            </Field>
+                                        )}
+                                    />
+
+                                    <Controller
+                                        control={form.control}
+                                        name="password"
+                                        render={({ field, fieldState }) => (
+                                            <Field
+                                                data-disabled={isBusy}
+                                                data-invalid={
+                                                    fieldState.invalid
+                                                }
+                                            >
+                                                <FieldLabel htmlFor="auth-password">
+                                                    Password
+                                                </FieldLabel>
+                                                <Input
+                                                    {...field}
+                                                    aria-describedby={
+                                                        fieldState.invalid
+                                                            ? "auth-password-error"
+                                                            : undefined
+                                                    }
+                                                    aria-invalid={
+                                                        fieldState.invalid
+                                                    }
+                                                    disabled={isBusy}
+                                                    id="auth-password"
+                                                    required
+                                                    type="password"
+                                                />
+                                                <FieldError
+                                                    errors={[fieldState.error]}
+                                                    id="auth-password-error"
+                                                />
+                                            </Field>
+                                        )}
+                                    />
+
+                                    {activeMode === "register" && (
+                                        <Controller
+                                            control={form.control}
+                                            name="confirmPassword"
+                                            render={({ field, fieldState }) => (
+                                                <Field
+                                                    data-disabled={isBusy}
+                                                    data-invalid={
+                                                        fieldState.invalid
+                                                    }
+                                                >
+                                                    <FieldLabel htmlFor="auth-confirm-password">
+                                                        Confirm password
+                                                    </FieldLabel>
+                                                    <Input
+                                                        {...field}
+                                                        aria-describedby={
+                                                            fieldState.invalid
+                                                                ? "auth-confirm-password-error"
+                                                                : undefined
+                                                        }
+                                                        aria-invalid={
+                                                            fieldState.invalid
+                                                        }
+                                                        disabled={isBusy}
+                                                        id="auth-confirm-password"
+                                                        required
+                                                        type="password"
+                                                    />
+                                                    <FieldError
+                                                        errors={[
+                                                            fieldState.error,
+                                                        ]}
+                                                        id="auth-confirm-password-error"
+                                                    />
+                                                </Field>
+                                            )}
+                                        />
+                                    )}
+
+                                    {activeMode === "register" && (
+                                        <Controller
+                                            control={form.control}
+                                            name="registration_token"
+                                            render={({ field, fieldState }) => (
+                                                <Field
+                                                    data-disabled={isBusy}
+                                                    data-invalid={
+                                                        fieldState.invalid
+                                                    }
+                                                >
+                                                    <FieldLabel htmlFor="auth-registration-token">
+                                                        Registration token
+                                                    </FieldLabel>
+                                                    <Input
+                                                        {...field}
+                                                        aria-describedby={
+                                                            fieldState.invalid
+                                                                ? "auth-registration-token-error"
+                                                                : undefined
+                                                        }
+                                                        aria-invalid={
+                                                            fieldState.invalid
+                                                        }
+                                                        disabled={isBusy}
+                                                        id="auth-registration-token"
+                                                        required
+                                                        type="password"
+                                                    />
+                                                    <FieldError
+                                                        errors={[
+                                                            fieldState.error,
+                                                        ]}
+                                                        id="auth-registration-token-error"
+                                                    />
+                                                </Field>
+                                            )}
+                                        />
+                                    )}
+                                </FieldGroup>
+
+                                {displayedError !== undefined &&
+                                    displayedError !== "" && (
+                                        <Alert variant="destructive">
+                                            <AlertDescription>
+                                                {displayedError}
+                                            </AlertDescription>
+                                        </Alert>
+                                    )}
+
+                                {teamsSsoEnabled &&
+                                    teamsAuthMode !== "outside" &&
+                                    activeMode === "login" && (
+                                        <Button
+                                            className="w-full"
+                                            disabled={isBusy}
+                                            onClick={() => {
+                                                void handleTeamsSsoSignIn();
+                                            }}
+                                            type="button"
+                                            variant="outline"
+                                        >
+                                            {teamsSsoLoading
+                                                ? "Connecting to Teams..."
+                                                : "Continue with Microsoft Teams"}
+                                        </Button>
+                                    )}
+
+                                <div className="flex items-center justify-between gap-4">
+                                    <Button
+                                        className="flex-1"
+                                        disabled={isBusy}
+                                        type="submit"
+                                    >
+                                        {submitLabel}
+                                    </Button>
+                                    {!sessionExpired &&
+                                        passwordRegistrationEnabled && (
+                                            <Button
+                                                disabled={isBusy}
+                                                onClick={toggleMode}
+                                                type="button"
+                                                variant="outline"
+                                            >
+                                                {activeMode === "login"
+                                                    ? "Need an account? Register"
+                                                    : "Have an account? Login"}
                                             </Button>
                                         )}
-
-                                    <div className="flex items-center justify-between gap-4">
-                                        <Button
-                                            className="flex-1"
-                                            disabled={isBusy}
-                                            type="submit"
-                                        >
-                                            {submitLabel}
-                                        </Button>
-                                        {!sessionExpired &&
-                                            passwordRegistrationEnabled && (
-                                                <Button
-                                                    disabled={isBusy}
-                                                    onClick={toggleMode}
-                                                    type="button"
-                                                    variant="outline"
-                                                >
-                                                    {activeMode === "login"
-                                                        ? "Need an account? Register"
-                                                        : "Have an account? Login"}
-                                                </Button>
-                                            )}
-                                    </div>
-                                </form>
-                            </Form>
+                                </div>
+                            </form>
                         )}
                     </CardContent>
                 </Card>

@@ -1,8 +1,4 @@
-import type {
-    ColumnDef,
-    PaginationState,
-    SortingState,
-} from "@tanstack/react-table";
+import type { PaginationState, SortingState } from "@tanstack/react-table";
 import { Button } from "@va/shared/components/ui/button";
 import {
     Card,
@@ -42,19 +38,16 @@ import {
     TabsList,
     TabsTrigger,
 } from "@va/shared/components/ui/tabs";
+import { toast } from "@va/shared/components/ui/toast";
 import { EllipsisVertical, SlidersHorizontal } from "lucide-react";
-import {
-    type JSX,
-    useCallback,
-    useEffect,
-    useMemo,
-    useState,
-} from "react";
-import { toast } from "sonner";
+import { type JSX, useCallback, useEffect, useMemo, useState } from "react";
 
 import { useAuth } from "../../auth/contexts/auth-context";
 import { useAuthenticatedApi } from "../../auth/hooks/use-authenticated-api";
-import { DataTable } from "../../components/data-table";
+import {
+    DataTable,
+    type DataTableColumnDef,
+} from "../../components/data-table";
 import { getDefaultDataTablePageSize } from "../../components/data-table-constants";
 import { PageHeader } from "../../components/page-header";
 import { PageSection, PageShell } from "../../components/page-shell";
@@ -108,8 +101,7 @@ const replaceUser = (
 
 const countUserOverrides = (user: RbacUser): number =>
     user.overrides.filter(
-        (override) =>
-            override.value !== null && override.value !== undefined,
+        (override) => override.value !== null && override.value !== undefined,
     ).length;
 
 interface BuildUserColumnsOptions {
@@ -124,7 +116,7 @@ const buildUserColumns = ({
     savingUserId,
     onGroupChange,
     onManageOverrides,
-}: BuildUserColumnsOptions): ColumnDef<RbacUser>[] => [
+}: BuildUserColumnsOptions): DataTableColumnDef<RbacUser>[] => [
     {
         id: "name",
         accessorKey: "name",
@@ -377,7 +369,7 @@ export const RbacPage = (): JSX.Element => {
             current.push(permission);
             categories.set(permission.category, current);
         }
-        return [...categories.entries()];
+        return [...categories];
     }, [bootstrap?.permissions]);
 
     const filteredUsers = useMemo(() => {
@@ -425,11 +417,14 @@ export const RbacPage = (): JSX.Element => {
             );
             await authenticate();
         } catch (error_) {
-            toast.error(
-                error_ instanceof Error
-                    ? error_.message
-                    : "Failed to update group permissions",
-            );
+            toast.add({
+                priority: "high",
+                title:
+                    error_ instanceof Error
+                        ? error_.message
+                        : "Failed to update group permissions",
+                type: "error",
+            });
         } finally {
             setSavingGroupId(undefined);
         }
@@ -448,13 +443,16 @@ export const RbacPage = (): JSX.Element => {
                     pageIndex: 0,
                 }));
                 await authenticate();
-                toast.success("User group updated");
+                toast.add({ title: "User group updated", type: "success" });
             } catch (error_) {
-                toast.error(
-                    error_ instanceof Error
-                        ? error_.message
-                        : "Failed to update user group",
-                );
+                toast.add({
+                    priority: "high",
+                    title:
+                        error_ instanceof Error
+                            ? error_.message
+                            : "Failed to update user group",
+                    type: "error",
+                });
             } finally {
                 setSavingUserId(undefined);
             }
@@ -478,21 +476,20 @@ export const RbacPage = (): JSX.Element => {
 
         setSavingUserId(user.id);
         try {
-            const updated = await updateUserOverrides(
-                api,
-                user.id,
-                overrides,
-            );
+            const updated = await updateUserOverrides(api, user.id, overrides);
             setBootstrap((current) =>
                 current ? replaceUser(current, updated) : current,
             );
             await authenticate();
         } catch (error_) {
-            toast.error(
-                error_ instanceof Error
-                    ? error_.message
-                    : "Failed to update user overrides",
-            );
+            toast.add({
+                priority: "high",
+                title:
+                    error_ instanceof Error
+                        ? error_.message
+                        : "Failed to update user overrides",
+                type: "error",
+            });
         } finally {
             setSavingUserId(undefined);
         }
@@ -544,7 +541,7 @@ export const RbacPage = (): JSX.Element => {
                             <CardHeader>
                                 <CardTitle>Groups</CardTitle>
                             </CardHeader>
-                            <CardContent className="space-y-2">
+                            <CardContent className="flex flex-col gap-2">
                                 {bootstrap.groups.map((group) => (
                                     <Button
                                         className="w-full justify-start"
@@ -577,12 +574,12 @@ export const RbacPage = (): JSX.Element => {
                                     group.
                                 </CardDescription>
                             </CardHeader>
-                            <CardContent className="space-y-6">
+                            <CardContent className="flex flex-col gap-6">
                                 {activeGroup &&
                                     groupedPermissions.map(
                                         ([category, permissions]) => (
                                             <div
-                                                className="space-y-3"
+                                                className="flex flex-col gap-3"
                                                 key={category}
                                             >
                                                 <div>
@@ -590,7 +587,7 @@ export const RbacPage = (): JSX.Element => {
                                                         {category}
                                                     </h3>
                                                 </div>
-                                                <div className="space-y-3">
+                                                <div className="flex flex-col gap-3">
                                                     {permissions.map(
                                                         (permission) => {
                                                             const groupPermission =
@@ -606,7 +603,7 @@ export const RbacPage = (): JSX.Element => {
                                                                         permission.key
                                                                     }
                                                                 >
-                                                                    <div className="space-y-1">
+                                                                    <div className="flex flex-col gap-1">
                                                                         <div className="text-sm font-medium">
                                                                             {
                                                                                 permission.label
@@ -737,17 +734,17 @@ export const RbacPage = (): JSX.Element => {
                     </SheetHeader>
                     <div className="min-h-0 flex-1 overflow-auto px-4 py-4">
                         {selectedUser ? (
-                            <div className="space-y-6">
+                            <div className="flex flex-col gap-6">
                                 {groupedPermissions.map(
                                     ([category, permissions]) => (
                                         <div
-                                            className="space-y-3"
+                                            className="flex flex-col gap-3"
                                             key={category}
                                         >
                                             <h3 className="text-sm font-semibold capitalize">
                                                 {category}
                                             </h3>
-                                            <div className="space-y-3">
+                                            <div className="flex flex-col gap-3">
                                                 {permissions.map(
                                                     (permission) => {
                                                         const override =
@@ -768,7 +765,7 @@ export const RbacPage = (): JSX.Element => {
                                                                     permission.key
                                                                 }
                                                             >
-                                                                <div className="space-y-1">
+                                                                <div className="flex flex-col gap-1">
                                                                     <div className="text-sm font-medium">
                                                                         {
                                                                             permission.label

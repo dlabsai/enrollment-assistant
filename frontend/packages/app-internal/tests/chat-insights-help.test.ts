@@ -15,26 +15,19 @@ test("the help icon opens plain-language dashboard explanations", async () => {
     const root = createRoot(host);
 
     try {
-        await act(() => root.render(createElement(ChatInsightsHelp)));
+        await act(async () => root.render(createElement(ChatInsightsHelp)));
         const helpButton = host.querySelector<HTMLButtonElement>(
-            'button[aria-label="About Chat Topics & Sources"]',
+            'button[aria-label="About Topics"]',
         );
         assert.ok(helpButton);
 
-        await act(() => helpButton.click());
+        await act(async () => helpButton.click());
 
-        const dialog = document.body.querySelector<HTMLElement>(
-            '[role="dialog"]',
-        );
+        const dialog =
+            document.body.querySelector<HTMLElement>('[role="dialog"]');
         assert.ok(dialog);
-        assert.match(
-            dialog.textContent ?? "",
-            /Understanding Chat Topics & Sources/u,
-        );
-        assert.match(
-            dialog.textContent ?? "",
-            /Current documents used/u,
-        );
+        assert.match(dialog.textContent ?? "", /Understanding Topics/u);
+        assert.match(dialog.textContent ?? "", /Current documents used/u);
         assert.match(
             dialog.textContent ?? "",
             /not included in Current documents used or Current KB utilization/u,
@@ -45,7 +38,7 @@ test("the help icon opens plain-language dashboard explanations", async () => {
             /not audited facts or a measure of answer quality/u,
         );
     } finally {
-        await act(() => root.unmount());
+        await act(async () => root.unmount());
         host.remove();
     }
 });

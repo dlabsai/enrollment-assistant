@@ -21,7 +21,10 @@ import { LoadingIndicator } from "@/components/loading-indicator";
 
 import { VISIBLE_BY_DEFAULT } from "../config";
 import { useChat } from "../hooks/use-chat";
-import { submitConsentData, submitConsentForCurrentChat } from "../lib/consent-api";
+import {
+    submitConsentData,
+    submitConsentForCurrentChat,
+} from "../lib/consent-api";
 import { getConsentData, hasCompleteConsentData } from "../lib/storage";
 import { ConsentBanner } from "./consent-banner";
 import { Footer } from "./footer";
@@ -52,7 +55,9 @@ export const PublicApp = (): JSX.Element => {
     const [chatKey, setChatKey] = useState(0);
     const [isVisible, setIsVisible] = useState(() => VISIBLE_BY_DEFAULT);
     const [shouldRender, setShouldRender] = useState(() => VISIBLE_BY_DEFAULT);
-    const [consentGiven, setConsentGiven] = useState(() => hasCompleteConsentData());
+    const [consentGiven, setConsentGiven] = useState(() =>
+        hasCompleteConsentData(),
+    );
     // Public widget is a fixed-width panel; only go full-screen on small phones.
     const isMobile = useIsMobile(480);
     const visibilityTimeoutRef = useRef<

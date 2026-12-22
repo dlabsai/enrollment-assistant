@@ -4,6 +4,7 @@ import { Button } from "@va/shared/components/ui/button";
 import {
     Select,
     SelectContent,
+    SelectGroup,
     SelectItem,
     SelectTrigger,
     SelectValue,
@@ -563,12 +564,15 @@ export type CodeBlockLanguageSelectorContentProps = ComponentProps<
 
 export const CodeBlockLanguageSelectorContent = ({
     align = "end",
+    children,
     ...props
 }: CodeBlockLanguageSelectorContentProps) => (
     <SelectContent
         align={align}
         {...props}
-    />
+    >
+        <SelectGroup>{children}</SelectGroup>
+    </SelectContent>
 );
 
 export type CodeBlockLanguageSelectorItemProps = ComponentProps<

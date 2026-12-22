@@ -1,5 +1,5 @@
+import { toast } from "@va/shared/components/ui/toast";
 import { isApiError } from "@va/shared/lib/api-client";
-import { toast } from "sonner";
 import { createStore } from "zustand";
 import { persist, subscribeWithSelector } from "zustand/middleware";
 import type { Mutate, StateCreator, StoreApi } from "zustand/vanilla";
@@ -465,7 +465,8 @@ const createInstructionsActions = (
             const { selectedTemplate, drafts, diskTemplates, editedContent } =
                 get();
             const hasDraft =
-                selectedTemplate !== undefined && selectedTemplate in drafts;
+                selectedTemplate !== undefined &&
+                Object.hasOwn(drafts, selectedTemplate);
             const nextEditedContent =
                 selectedTemplate !== undefined && !hasDraft
                     ? findTemplateContent(
@@ -815,8 +816,8 @@ const createInstructionsActions = (
         }
 
         if (content === baseContent) {
-            const { [filename]: removed, ...restDrafts } = drafts;
-            void removed;
+            const restDrafts = { ...drafts };
+            Reflect.deleteProperty(restDrafts, filename);
             set({
                 ...(selectedTemplate === filename
                     ? { editedContent: content }
@@ -827,7 +828,9 @@ const createInstructionsActions = (
         }
 
         set({
-            ...(selectedTemplate === filename ? { editedContent: content } : {}),
+            ...(selectedTemplate === filename
+                ? { editedContent: content }
+                : {}),
             drafts: { ...drafts, [filename]: content },
         });
     },
@@ -835,7 +838,8 @@ const createInstructionsActions = (
     toggleDiff: (): void => {
         const { drafts, selectedTemplate, showDiff } = get();
         const canShowDiff =
-            selectedTemplate !== undefined && selectedTemplate in drafts;
+            selectedTemplate !== undefined &&
+            Object.hasOwn(drafts, selectedTemplate);
         set({ showDiff: showDiff ? false : canShowDiff });
     },
     toggleWrapLines: (): void => {
@@ -853,8 +857,8 @@ const createInstructionsActions = (
         }
 
         const baseContent = get().getBaseContent(selectedTemplate);
-        const { [selectedTemplate]: removed, ...restDrafts } = drafts;
-        void removed;
+        const restDrafts = { ...drafts };
+        Reflect.deleteProperty(restDrafts, selectedTemplate);
 
         set({
             editedContent: baseContent,
@@ -989,7 +993,10 @@ const createInstructionsActions = (
                 showDiff: false,
             });
             await get().loadVersions(sectionId);
-            toast.success("Saved version of the instructions created");
+            toast.add({
+                title: "Saved version of the instructions created",
+                type: "success",
+            });
         }
 
         set({ isCreating: false });
@@ -1012,7 +1019,10 @@ const createInstructionsActions = (
                 get().loadVersions(sectionId),
                 get().loadDeployedVersion(sectionId),
             ]);
-            toast.success("Saved version of the instructions deployed");
+            toast.add({
+                title: "Saved version of the instructions deployed",
+                type: "success",
+            });
         }
 
         set({ isDeploying: false });
@@ -1045,7 +1055,10 @@ const createInstructionsActions = (
                 get().loadVersions(sectionId),
                 get().loadDeployedVersion(sectionId),
             ]);
-            toast.success("Default instructions restored");
+            toast.add({
+                title: "Default instructions restored",
+                type: "success",
+            });
         }
 
         set({ isDeploying: false });
@@ -1117,7 +1130,10 @@ const createInstructionsActions = (
             });
 
             await get().loadVersions(get().activeSectionId);
-            toast.success("Saved version of the instructions deleted");
+            toast.add({
+                title: "Saved version of the instructions deleted",
+                type: "success",
+            });
         }
 
         set({ isDeleting: false, confirmDialogAction: undefined });
@@ -1180,7 +1196,7 @@ const createInstructionsActions = (
         });
 
         if (discardedDrafts) {
-            toast.success("Drafts discarded");
+            toast.add({ title: "Drafts discarded", type: "success" });
         }
     },
 
@@ -1314,7 +1330,7 @@ export const createInstructionsStore = (
                         const normalizedDrafts =
                             selectedTemplate !== undefined &&
                             persistedEditedContent !== undefined &&
-                            selectedTemplate in drafts
+                            Object.hasOwn(drafts, selectedTemplate)
                                 ? {
                                       ...drafts,
                                       [selectedTemplate]:

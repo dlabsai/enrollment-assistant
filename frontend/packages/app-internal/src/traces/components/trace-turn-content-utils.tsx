@@ -49,7 +49,7 @@ export const stringifyFieldValue = (key: string, value: unknown): string => {
 export const renderStructuredValue = (value: unknown): JSX.Element => {
     if (isRecord(value)) {
         return (
-            <div className="space-y-1 text-xs">
+            <div className="flex flex-col gap-1 text-xs">
                 {Object.entries(value).map(([key, entry]) => (
                     <div
                         className="grid grid-cols-[140px_1fr] items-start gap-x-2"

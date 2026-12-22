@@ -2,6 +2,7 @@ import { Button } from "@va/shared/components/ui/button";
 import {
     Dialog,
     DialogContent,
+    DialogTitle,
     DialogTrigger,
 } from "@va/shared/components/ui/dialog";
 import { Input } from "@va/shared/components/ui/input";
@@ -45,16 +46,17 @@ const SavePanelContent = ({
         <div className="bg-background">
             <div className="border-border border-b px-3">
                 <div className="flex h-12 items-center">
-                    <div className="text-base font-medium">Save changes</div>
+                    <DialogTitle>Save changes</DialogTitle>
                 </div>
             </div>
-            <div className="space-y-4 p-3">
+            <div className="flex flex-col gap-4 p-3">
                 <p className="text-muted-foreground text-sm">
                     Create a saved version of the instructions before deploying.
                 </p>
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                     <Label htmlFor="version-name">
-                        Saved version name <span className="text-destructive">*</span>
+                        Saved version name{" "}
+                        <span className="text-destructive">*</span>
                     </Label>
                     <Input
                         id="version-name"
@@ -65,7 +67,7 @@ const SavePanelContent = ({
                         value={versionName}
                     />
                 </div>
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                     <Label htmlFor="version-description">Description</Label>
                     <Textarea
                         id="version-description"
@@ -78,9 +80,9 @@ const SavePanelContent = ({
                     />
                 </div>
                 <Separator />
-                <div className="space-y-2">
+                <div className="flex flex-col gap-2">
                     <p className="text-sm font-medium">Modified instructions</p>
-                    <ul className="text-muted-foreground space-y-1 text-sm">
+                    <ul className="text-muted-foreground grid gap-1 text-sm">
                         {Object.keys(displayDrafts).map((filename) => (
                             <li
                                 className="flex items-center gap-2"

@@ -1,5 +1,4 @@
 import type {
-    ColumnDef,
     OnChangeFn,
     PaginationState,
     SortingState,
@@ -7,7 +6,10 @@ import type {
 import { Input } from "@va/shared/components/ui/input";
 import type { JSX } from "react";
 
-import { DataTable } from "../../components/data-table";
+import {
+    DataTable,
+    type DataTableColumnDef,
+} from "../../components/data-table";
 import { formatUsdCost } from "../../lib/number-format";
 import {
     formatEvalAudience,
@@ -32,7 +34,7 @@ interface EvalsReportsListProps {
     sorting: SortingState;
 }
 
-const reportColumns: ColumnDef<EvalReportSummary>[] = [
+const reportColumns: DataTableColumnDef<EvalReportSummary>[] = [
     {
         id: "title",
         accessorKey: "title",

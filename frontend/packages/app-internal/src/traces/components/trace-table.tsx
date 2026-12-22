@@ -1,13 +1,8 @@
-import type {
-    ColumnDef,
-    OnChangeFn,
-    PaginationState,
-    SortingState,
-} from "@tanstack/react-table";
+import type { OnChangeFn, PaginationState } from "@tanstack/react-table";
 import { Skeleton } from "@va/shared/components/ui/skeleton";
 import type { JSX } from "react";
 
-import { DataTable } from "@/components/data-table";
+import { DataTable, type DataTableColumnDef } from "@/components/data-table";
 
 import { formatLocaleNumber } from "../../lib/number-format";
 import {
@@ -44,8 +39,8 @@ const DurationHeader = (): JSX.Element => (
 
 const buildTraceColumns = (
     showPlatformColumn: boolean,
-): ColumnDef<TraceSummary>[] => {
-    const columns: ColumnDef<TraceSummary>[] = [
+): DataTableColumnDef<TraceSummary>[] => {
+    const columns: DataTableColumnDef<TraceSummary>[] = [
         {
             id: "started_at",
             header: "Time",
@@ -142,11 +137,6 @@ const buildTraceColumns = (
     return columns;
 };
 
-const emptySorting: SortingState = [];
-const noopSortingChange: OnChangeFn<SortingState> = (updater) => {
-    void updater;
-};
-
 export const TraceTable = ({
     traces,
     rowCount,
@@ -165,16 +155,13 @@ export const TraceTable = ({
         isLoading={isLoading}
         isRowSelected={(row) => row.trace_id === selectedTraceId}
         manualPagination
-        manualSorting
         onPaginationChange={onPaginationChange}
         onRowClick={(trace) => {
             onSelect(trace);
         }}
-        onSortingChange={noopSortingChange}
         pageCount={pageCount}
         pagination={pagination}
         rowCount={rowCount}
         rowMarker="trace"
-        sorting={emptySorting}
     />
 );

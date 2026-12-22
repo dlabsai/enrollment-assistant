@@ -20,7 +20,7 @@ export const HelpGuide = (): JSX.Element => {
             open={showGuide}
             title="Instructions Guide"
         >
-            <div className="space-y-4 text-sm leading-relaxed">
+            <div className="flex flex-col gap-4 text-sm leading-relaxed">
                 <div>
                     <p className="text-foreground font-medium">
                         Instructions workspace
@@ -32,7 +32,7 @@ export const HelpGuide = (): JSX.Element => {
                         workspace shows internal VA instructions only. An
                         asterisk indicates unsaved edits.
                     </p>
-                    <ol className="mt-2 list-inside list-decimal space-y-1">
+                    <ol className="mt-2 grid list-inside list-decimal gap-1">
                         <li>
                             <strong className="text-foreground">Edit</strong> –
                             Update the selected instructions in the editor. Use

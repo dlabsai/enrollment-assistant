@@ -3,7 +3,11 @@ import { formatLocaleNumber } from "../../lib/number-format";
 export const formatUsageDuration = (
     seconds: number | null | undefined,
 ): string => {
-    if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) {
+    if (
+        seconds === null ||
+        seconds === undefined ||
+        !Number.isFinite(seconds)
+    ) {
         return "-";
     }
     if (seconds < 1) {

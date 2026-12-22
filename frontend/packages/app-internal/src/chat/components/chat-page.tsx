@@ -1,7 +1,9 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Button } from "@va/shared/components/ui/button";
 import {
     Sheet,
     SheetContent,
+    SheetTitle,
     SheetTrigger,
 } from "@va/shared/components/ui/sheet";
 import { useSidebar } from "@va/shared/components/ui/sidebar";
@@ -46,19 +48,22 @@ const MobileChatSheet = ({
         >
             <SheetTrigger
                 render={
-                    <button
-                        className="text-foreground hover:bg-accent hover:text-accent-foreground flex size-9 items-center justify-center rounded-full transition-colors"
+                    <Button
+                        aria-label={`Open ${titleLabel}`}
+                        className="rounded-full"
+                        size="icon-lg"
                         type="button"
-                    >
-                        <Menu className="size-4" />
-                        <span className="sr-only">Open {titleLabel}</span>
-                    </button>
+                        variant="ghost"
+                    />
                 }
-            />
+            >
+                <Menu />
+            </SheetTrigger>
             <SheetContent
                 className="w-64! max-w-none! overflow-x-hidden p-0"
                 side="left"
             >
+                <SheetTitle className="sr-only">{titleLabel}</SheetTitle>
                 <ChatList
                     className="h-full w-full border-r-0"
                     collectionKind={collectionKind}
@@ -84,12 +89,19 @@ const ChatPageContent = ({
             : state.chats.get(state.currentChatId),
     );
     const currentChatTitle = currentChat?.title;
+    const pendingGenerationAttemptId = currentChat?.pendingGenerationAttemptId;
 
     const search = useSearch({ from: routePath });
     const navigate = useNavigate({ from: routePath });
     const focusMessageId = "message" in search ? search.message : undefined;
 
-    const { loadChats, selectChat, clearCurrentChat } = useChatActions();
+    const {
+        loadChats,
+        selectChat,
+        clearCurrentChat,
+        restorePendingGeneration,
+        observePendingGeneration,
+    } = useChatActions();
     const { toggleSidebar } = useSidebar();
     const isMobile = useIsMobile();
 
@@ -98,6 +110,25 @@ const ChatPageContent = ({
             void loadChats();
         }
     }, [chatsLoaded, loadChats]);
+
+    useEffect((): (() => void) | undefined => {
+        if (
+            currentChatId === undefined ||
+            pendingGenerationAttemptId === undefined
+        ) {
+            return undefined;
+        }
+
+        const controller = new AbortController();
+        void observePendingGeneration(
+            currentChatId,
+            pendingGenerationAttemptId,
+            controller.signal,
+        );
+        return (): void => {
+            controller.abort();
+        };
+    }, [currentChatId, observePendingGeneration, pendingGenerationAttemptId]);
 
     useEffect(() => {
         const baseTitle = `${UNIVERSITY_NAME} Enrollment Assistant`;
@@ -125,6 +156,18 @@ const ChatPageContent = ({
         void selectChat(search.chat);
     }, [clearCurrentChat, search.chat, selectChat]);
 
+    useEffect((): (() => void) | undefined => {
+        if (search.chat !== undefined && !search.chat.startsWith("__temp_")) {
+            return undefined;
+        }
+
+        const controller = new AbortController();
+        void restorePendingGeneration(controller.signal);
+        return (): void => {
+            controller.abort();
+        };
+    }, [restorePendingGeneration, search.chat]);
+
     useEffect(() => {
         if (syncFromUrlRef.current) {
             if (currentChatId === search.chat) {
@@ -150,15 +193,18 @@ const ChatPageContent = ({
     }, [currentChatId, navigate, routePath, search.chat]);
 
     const canCreateChat = collectionKind === "chat";
-    const canSendMessages = collectionKind === "chat" || currentChatId !== undefined;
-    const itemLabel = collectionKind === "investigation" ? "investigation" : "chat";
+    const canSendMessages =
+        collectionKind === "chat" || currentChatId !== undefined;
+    const itemLabel =
+        collectionKind === "investigation" ? "investigation" : "chat";
 
     const handleNewChat = (): void => {
         clearCurrentChat();
     };
 
     const openSourceChat = (): void => {
-        const sourceConversationId = currentChat?.investigationSourceConversationId;
+        const sourceConversationId =
+            currentChat?.investigationSourceConversationId;
         const sourceMessageId = currentChat?.investigationSourceMessageId;
         if (sourceConversationId === undefined) {
             return;
@@ -196,14 +242,17 @@ const ChatPageContent = ({
                     </div>
                     <div className="flex items-center gap-1">
                         {collectionKind === "investigation" &&
-                            currentChat?.investigationSourceConversationId !== undefined && (
+                            currentChat?.investigationSourceConversationId !==
+                                undefined && (
                                 <button
                                     className="text-foreground hover:bg-accent hover:text-accent-foreground flex size-9 items-center justify-center rounded-full transition-colors"
                                     onClick={openSourceChat}
                                     type="button"
                                 >
                                     <ExternalLink className="size-4" />
-                                    <span className="sr-only">Open investigated chat</span>
+                                    <span className="sr-only">
+                                        Open investigated chat
+                                    </span>
                                 </button>
                             )}
                         {canCreateChat && (
@@ -220,7 +269,8 @@ const ChatPageContent = ({
                 </div>
 
                 {collectionKind === "investigation" &&
-                    currentChat?.investigationSourceConversationId !== undefined && (
+                    currentChat?.investigationSourceConversationId !==
+                        undefined && (
                         <div className="hidden shrink-0 justify-end border-b px-4 py-2 md:flex">
                             <button
                                 className="text-muted-foreground hover:text-foreground inline-flex items-center gap-2 rounded-md px-2 py-1 text-sm transition-colors"
@@ -241,7 +291,9 @@ const ChatPageContent = ({
                         focusMessageId={focusMessageId}
                         modelSelectionMode={collectionKind}
                         responseLinkTarget={
-                            collectionKind === "investigation" ? "investigation" : "chat"
+                            collectionKind === "investigation"
+                                ? "investigation"
+                                : "chat"
                         }
                     />
                 </div>

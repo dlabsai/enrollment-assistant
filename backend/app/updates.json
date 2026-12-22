@@ -1,0 +1,44 @@
+[
+    {
+        "id": "template_updates_page",
+        "published_at": "2026-10-05",
+        "type": "new_feature",
+        "required_permissions": [],
+        "title": "Updates page",
+        "summary": "The Updates page lists new features and improvements that apply to your account.",
+        "goal": "Users can find product changes without relying on separate announcements.",
+        "how_it_works": {
+            "steps": [
+                "Open Updates from the sidebar footer.",
+                "Look for the NEW label.",
+                "Expand an entry to read the details."
+            ],
+            "examples": [
+                "Open Updates when a number or filled star appears in the sidebar.",
+                "Search older updates by feature or page."
+            ]
+        },
+        "location": "Sidebar footer > Updates"
+    },
+    {
+        "id": "template_personal_instructions",
+        "published_at": "2026-09-30",
+        "type": "new_feature",
+        "required_permissions": [],
+        "title": "Personal instructions",
+        "summary": "You can save your role, work context, and writing preferences for future Chat answers.",
+        "goal": "Users do not need to repeat the same background in every Chat.",
+        "how_it_works": {
+            "steps": [
+                "Open your account menu in the sidebar footer.",
+                "Select Personal instructions and enter optional guidance.",
+                "Select Save."
+            ],
+            "examples": [
+                "State which programs you advise on so general questions use that context.",
+                "Ask for concise answers or a preferred writing style."
+            ]
+        },
+        "location": "Account menu > Personal instructions"
+    }
+]

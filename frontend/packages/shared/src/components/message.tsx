@@ -35,7 +35,9 @@ const findUniqueSource = (
         return undefined;
     }
     const start = source.indexOf(query);
-    return start !== -1 && !source.includes(query, start + 1) ? start : undefined;
+    return start !== -1 && !source.includes(query, start + 1)
+        ? start
+        : undefined;
 };
 
 interface HighlightPluginOptions {
@@ -141,7 +143,7 @@ const highlightRehypePlugin: Plugin<[HighlightPluginOptions], Root> =
                             type: "element",
                             tagName: "mark",
                             properties: {
-                                className: highlightClassName,
+                                className: [highlightClassName],
                                 ...(isSourceHighlight
                                     ? { "data-exact-highlight": true }
                                     : {}),

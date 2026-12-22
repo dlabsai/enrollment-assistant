@@ -228,7 +228,7 @@ export const UsagePage = (): JSX.Element => {
     const availableProviderFilters = useMemo(() => {
         const providers = new Set<string>();
         for (const model of modelOptions) {
-            const provider = model.split(":")[0] ?? model;
+            const provider = model.split(":", 1)[0] ?? model;
             if (isProviderFilter(provider)) {
                 providers.add(provider);
             }
@@ -292,7 +292,7 @@ export const UsagePage = (): JSX.Element => {
 
     return (
         <PageShell variant="dashboard">
-            <PageHeader title="Usage">
+            <PageHeader title="Cost">
                 <UserFilterPopover
                     label={userFilter.label}
                     loading={userFilter.loading}

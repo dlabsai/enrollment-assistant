@@ -1,9 +1,7 @@
 from unittest.mock import MagicMock
 
 from app.chat.tools import Deps
-from app.chat.tools.catalog import (
-    _extract_program_course_references,  # pyright: ignore[reportPrivateUsage]
-)
+from app.chat.tools.catalog import _extract_program_course_references  # pyright: ignore[reportPrivateUsage]
 from app.models import DocumentType
 from app.rag.build import _get_document_sources  # pyright: ignore[reportPrivateUsage]
 

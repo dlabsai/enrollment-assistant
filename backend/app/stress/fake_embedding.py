@@ -8,7 +8,7 @@ import json
 import math
 from typing import TYPE_CHECKING, cast
 
-import httpx
+import httpx2
 from openai import AsyncAzureOpenAI
 from sqlalchemy import select
 
@@ -95,10 +95,10 @@ def create_manifold_embedding(
 
 def _create_embedding_handler(
     bank_override: tuple[tuple[float, ...], ...] | None,
-) -> httpx.AsyncBaseTransport:
+) -> httpx2.AsyncBaseTransport:
     local_cache: dict[str, tuple[float, ...]] = {}
 
-    async def handle(request: httpx.Request) -> httpx.Response:
+    async def handle(request: httpx2.Request) -> httpx2.Response:
         payload = cast(dict[str, object], json.loads(request.content))
         raw_input = payload.get("input", "")
         inputs: list[object] = (
@@ -117,7 +117,7 @@ def _create_embedding_handler(
                 if len(cache) < _EMBEDDING_CACHE_SIZE:
                     cache[value] = vector
             data.append({"object": "embedding", "embedding": vector, "index": index})
-        return httpx.Response(
+        return httpx2.Response(
             200,
             json={
                 "object": "list",
@@ -127,7 +127,7 @@ def _create_embedding_handler(
             },
         )
 
-    return httpx.MockTransport(handle)
+    return httpx2.MockTransport(handle)
 
 
 def create_stress_embedding_client(
@@ -152,5 +152,5 @@ def create_stress_embedding_client(
         azure_endpoint="http://stress-embedding.invalid",
         api_key="stress-test-only",
         api_version="2024-10-21",
-        http_client=httpx.AsyncClient(transport=_create_embedding_handler(bank)),
+        http_client=httpx2.AsyncClient(transport=_create_embedding_handler(bank)),
     )
